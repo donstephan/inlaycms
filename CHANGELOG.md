@@ -19,6 +19,8 @@ All notable changes to Inlay are recorded here. The format follows [Keep a Chang
 - The editor's preview pane sends the same Content-Security-Policy as the public page, instead of a looser one. An inline `<script>` that isn't written with `ctx.script` is now blocked in the pane too, as it already was on the public site.
 - The Inlay image installs every dependency from `pnpm-lock.yaml`, with no install scripts, instead of resolving them afresh each time the image is built.
 - The user-management endpoints better-auth adds under `/api/auth/admin/` now answer 404. The admin never used them (the Users screen has its own rules), and they let an owner's session act as another user, or change their account, without going through that screen.
+- `inlaycms serve` and `inlaycms dev` no longer log a line for every request and response. Warnings and errors are logged as before, and each one a request causes names its method and address. Set `INLAY_REQUEST_LOG=on` to get the request lines back, for a host with no proxy in front of it to keep an access log.
+- Inlay needs Fastify 5.10 or later (before, 5.0).
 
 ### Fixed
 

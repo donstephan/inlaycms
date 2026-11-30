@@ -20,6 +20,7 @@ Every `INLAY_` environment variable Inlay reads. A host running `inlaycms serve`
 | `INLAY_PORT` | The port to listen on, 1 to 65535. | `3000` | No |
 | `INLAY_HOST` | The address to listen on. | `0.0.0.0` | No |
 | `INLAY_RATE_LIMIT` | Rate limits on sign-in and on the site password form, per visitor address. | `on` | No |
+| `INLAY_REQUEST_LOG` | Logs a line for every request and every response, as well as the warnings and errors Inlay always logs. Turn it on when nothing in front of Inlay keeps an access log. | `off` | No |
 | `INLAY_TRUST_PROXY` | The reverse proxies whose `X-Forwarded-For` header is believed: IP addresses and ranges separated by commas, or `loopback`, `linklocal` and `uniquelocal`. There's no setting that trusts every address. See [Behind a reverse proxy](/docs/guides/proxy-cdn#behind-a-reverse-proxy). | `off` | No |
 | `INLAY_UPLOAD_MAX_BYTES` | The largest media file that can be uploaded, in bytes. | `20971520` (20 MB) | No |
 | `INLAY_BACKUP_KEEP` | How many daily and post-publish backups of each kind are kept. See [Daily and post-publish backups](/docs/guides/backups#daily-and-post-publish-backups). | `14` | No |

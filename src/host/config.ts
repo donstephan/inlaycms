@@ -15,6 +15,8 @@ export interface HostConfig {
   port: number
   host: string
   rateLimit: boolean
+  /** Whether every request is logged (INLAY_REQUEST_LOG); off logs only warnings and errors. */
+  requestLog: boolean
   uploads?: UploadLimits
   backupKeep: number
   publicMaxAge: number
@@ -138,6 +140,7 @@ export function readHostConfig(env: NodeJS.ProcessEnv, opts: { needKeys?: boolea
     port,
     host: env.INLAY_HOST || '0.0.0.0',
     rateLimit: readFlag(env, 'INLAY_RATE_LIMIT', true),
+    requestLog: readFlag(env, 'INLAY_REQUEST_LOG', false),
     ...(maxBytes !== undefined && { uploads: { maxBytes } }),
     backupKeep: readNumber(env, 'INLAY_BACKUP_KEEP', 14) as number,
     publicMaxAge: readNumber(env, 'INLAY_PUBLIC_MAX_AGE', 3600) as number,

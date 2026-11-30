@@ -257,7 +257,7 @@ describe('readExport', () => {
     it('ignores schema versions on a revision from an older export', async () => {
       const versioned = { ...rev(1, 'd1'), versions: { template: 1, slots: {} } }
       const bundle = await readExport(await archive(base({ content: nd(doc('d1'), versioned) })))
-      expect(bundle.revisions).toEqual([{ ...rev(1, 'd1'), releaseId: null }])
+      expect(bundle.revisions).toEqual([{ ...rev(1, 'd1'), releaseId: null, via: null }])
       await bundle.close()
     })
 

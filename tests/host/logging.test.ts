@@ -1,6 +1,6 @@
 import Fastify from 'fastify'
 import { Writable } from 'node:stream'
-import { redactUrl, requestLogger } from '../../src/host/logging.js'
+import { quietRequests, redactUrl, requestLogger } from '../../src/host/logging.js'
 
 describe('redactUrl', () => {
   it('replaces the values of credential parameters and keeps the rest', () => {
@@ -30,5 +30,35 @@ describe('requestLogger', () => {
     const log = lines.join('')
     expect(log).toContain('/_inlay/preview?token=[redacted]&path=/')
     expect(log).not.toContain('secret-value')
+  })
+
+  it('logs no line for a request that works when requests are quiet, and still logs one that fails', async () => {
+    const lines: string[] = []
+    const stream = new Writable({
+      write(chunk: Buffer, _encoding, done) {
+        lines.push(chunk.toString())
+        done()
+      },
+    })
+    const app = Fastify({ logger: { ...requestLogger, stream }, ...quietRequests })
+    app.get('/ok', async () => 'ok')
+    app.get('/warn', async (request) => {
+      request.log.warn('careful')
+      return 'ok'
+    })
+    app.get('/broken', async () => {
+      throw new Error('boom')
+    })
+    await app.inject({ method: 'GET', url: '/ok' })
+    await app.inject({ method: 'GET', url: '/missing' })
+    expect(lines).toEqual([])
+    await app.inject({ method: 'GET', url: '/warn?token=secret-value' })
+    await app.inject({ method: 'GET', url: '/broken' })
+    await app.close()
+    const logged = lines.map((line) => JSON.parse(line) as { msg: string; method: string; url: string })
+    expect(logged.map((line) => [line.msg, line.method, line.url])).toEqual([
+      ['careful', 'GET', '/warn?token=[redacted]'],
+      ['boom', 'GET', '/broken'],
+    ])
   })
 })

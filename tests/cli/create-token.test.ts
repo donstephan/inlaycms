@@ -59,6 +59,30 @@ describe('inlaycms create-token', () => {
     expect(canPush(found!.actor, found!.permissions)).toBe(true)
   })
 
+  it('makes a key at the level --access names', async () => {
+    const r = await run('create-token', '--data', data, '--email', 'olivia@example.com', '--name', 'ro', '--access', 'read')
+    expect(r.code).toBe(0)
+    const found = await withAuth((auth) => auth.apiKeyActor(r.out[0]!))
+    expect(found?.access).toBe('read')
+    expect(found?.via).toBe('ro')
+    const plain = await run('create-token', '--data', data, '--email', 'olivia@example.com', '--name', 'plain2')
+    expect((await withAuth((auth) => auth.apiKeyActor(plain.out[0]!)))?.access).toBe('full')
+  })
+
+  it('refuses an unknown --access', async () => {
+    const r = await run('create-token', '--data', data, '--email', 'olivia@example.com', '--name', 'x', '--access', 'admin')
+    expect(r.code).not.toBe(0)
+    expect(r.err).toBe(t('cli.tokenBadAccess'))
+    expect(r.out).toEqual([])
+  })
+
+  it('refuses --access with --push', async () => {
+    const r = await run('create-token', '--data', data, '--email', 'olivia@example.com', '--name', 'x', '--push', '--access', 'read')
+    expect(r.code).not.toBe(0)
+    expect(r.err).toBe(t('cli.tokenPushAccess'))
+    expect(r.out).toEqual([])
+  })
+
   it('without --push makes a key that may not push', async () => {
     const r = await run('create-token', '--data', data, '--email', 'olivia@example.com', '--name', 'plain')
     expect(r.code).toBe(0)

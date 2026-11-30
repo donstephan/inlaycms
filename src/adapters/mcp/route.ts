@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
+import type { AccessLevel } from '../../core/auth/access.js'
 import { MCP_PATH } from '../../core/auth/auth.js'
 import type { AuthService } from '../../core/auth/service.js'
 import { t, type MessageId } from '../../core/messages/index.js'
@@ -12,7 +13,7 @@ export interface AuthInfo {
   scopes: string[]
   /** Seconds since the epoch; absent for API keys. */
   expiresAt?: number
-  extra: { actor: Actor }
+  extra: { actor: Actor; access?: AccessLevel; via?: string }
 }
 
 export type McpHandle = (request: FastifyRequest, reply: FastifyReply, authInfo: AuthInfo) => Promise<FastifyReply>
@@ -45,8 +46,8 @@ export async function authenticateMcp(
   if (token !== undefined) {
     const bearer = await service.bearerActor(token)
     if (bearer) {
-      const { actor, clientId, scopes, expiresAt } = bearer
-      return { actor, authInfo: { token, clientId, scopes, expiresAt, extra: { actor } } }
+      const { actor, clientId, scopes, expiresAt, access, via } = bearer
+      return { actor, authInfo: { token, clientId, scopes, expiresAt, extra: { actor, access, via } } }
     }
   }
   const key = header(request, 'x-api-key')
@@ -54,7 +55,9 @@ export async function authenticateMcp(
     const found = await service.apiKeyActor(key)
     // A push token is for the push API only: one that leaks from CI must not read or change content.
     if (found?.permissions.release.includes('push')) return null
-    if (found) return { actor: found.actor, authInfo: { token: key, clientId: 'api-key', scopes: [], extra: { actor: found.actor } } }
+    if (found) {
+      return { actor: found.actor, authInfo: { token: key, clientId: 'api-key', scopes: [], extra: { actor: found.actor, access: found.access, via: found.via } } }
+    }
   }
   return null
 }

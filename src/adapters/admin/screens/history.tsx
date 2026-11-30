@@ -68,7 +68,11 @@ export function registerHistory(scope: FastifyInstance, ctx: AdminContext): void
               ),
             },
             { key: 'author', label: t('admin.history.author'), cell: (rev) => rev.authorName },
-            { key: 'how', label: t('admin.history.how'), cell: (rev) => sourceLabel(rev.source) },
+            {
+              key: 'how',
+              label: t('admin.history.how'),
+              cell: (rev) => (rev.via === null ? sourceLabel(rev.source) : t('admin.history.howVia', { source: sourceLabel(rev.source), via: rev.via })),
+            },
             { key: 'message', label: t('admin.history.message'), cell: (rev) => rev.message ?? '' },
             {
               key: 'state',
@@ -118,7 +122,10 @@ export function registerHistory(scope: FastifyInstance, ctx: AdminContext): void
     const body = (
       <>
         <p class="mb-6">
-          <Time iso={meta.createdAt} /> {t('admin.editor.savedBy', { name: meta.authorName, source: sourceLabel(meta.source) })}
+          <Time iso={meta.createdAt} />{' '}
+          {meta.via === null
+            ? t('admin.editor.savedBy', { name: meta.authorName, source: sourceLabel(meta.source) })
+            : t('admin.editor.savedByVia', { name: meta.authorName, source: sourceLabel(meta.source), via: meta.via })}
         </p>
         <section aria-labelledby="h-changes" class="mb-6">
           <h2 id="h-changes" class="mb-2 text-xl font-semibold">

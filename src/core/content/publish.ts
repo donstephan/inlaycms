@@ -36,6 +36,7 @@ export async function recordEvent(
       user_name: ctx.actor.name,
       source: ctx.source,
       message,
+      via: ctx.via ?? null,
       items: JSON.stringify(items),
     })
     .returning('id')

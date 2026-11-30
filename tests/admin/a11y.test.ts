@@ -225,6 +225,16 @@ describe('admin accessibility sweep', () => {
       400,
     )
     expectAccessible('create key with problems', await olivia.post('/admin/account/keys', { name: '  ' }), 400)
+    const { adapter } = await service.auth.$context
+    const at = new Date('2026-10-05T10:00:00.000Z')
+    await adapter.create({
+      model: 'oauthClient',
+      data: { clientId: 'a11y-client', name: 'Claude', redirectUris: ['https://claude.ai/api/mcp/auth_callback'], createdAt: at, updatedAt: at },
+    })
+    await adapter.create({ model: 'oauthConsent', data: { clientId: 'a11y-client', userId: owner.actor.id!, scopes: ['openid'], createdAt: at, updatedAt: at } })
+    expectAccessible('account with an assistant', await olivia.get('/admin/account'))
+    expectAccessible('create key with a level and problems', await olivia.post('/admin/account/keys', { name: '  ', access: 'read' }), 400)
+    expectAccessible('bad level on an assistant', await olivia.post('/admin/account/assistants/a11y-client/access', { level: 'nope' }), 400)
     expectAccessible('two-step setup with problems', await olivia.post('/admin/account/two-step/setup', { password: 'wrong' }), 400)
     expectAccessible('two-step setup', await olivia.post('/admin/account/two-step/setup', { password: OWNER_PASSWORD }), 200)
 

@@ -125,6 +125,7 @@ export async function stageBundle(
             message: r.message,
             created_at: r.createdAt,
             release_id: r.releaseId,
+            via: r.via ?? null,
           })
           .execute()
       }
@@ -147,6 +148,7 @@ export async function stageBundle(
             source: e.source,
             message: e.message,
             items: JSON.stringify(e.items),
+            via: e.via ?? null,
           })
           .execute()
       }

@@ -7,12 +7,12 @@ import {
   type CallToolResult,
   type ClientCapabilities,
   type InputRequiredResult,
-  type McpServer,
   type ServerContext,
 } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import { t } from '../../../core/messages/index.js'
 import type { Ctx } from '../../../core/types.js'
+import type { ToolRegistrar } from '../access.js'
 import { pageUrl } from '../agent-refs.js'
 import { DESTRUCTIVE, IDEMPOTENT_EDIT, livePath } from '../documents.js'
 import { requestStateCodec } from '../request-state.js'
@@ -187,7 +187,7 @@ async function run(
 }
 
 /** `publish` and `unpublish`: both need the user's confirmation, through elicitation or the publish page. */
-export function register(server: McpServer, deps: McpDeps, ctx: Ctx): void {
+export function register(server: ToolRegistrar, deps: McpDeps, ctx: Ctx): void {
   server.registerTool(
     'publish',
     {

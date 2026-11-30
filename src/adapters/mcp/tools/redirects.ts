@@ -1,9 +1,9 @@
-import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import { contentIssue } from '../../../core/content/validate.js'
 import { InlayError } from '../../../core/errors.js'
 import { t } from '../../../core/messages/index.js'
 import type { Ctx, Redirect } from '../../../core/types.js'
+import type { ToolRegistrar } from '../access.js'
 import { DESTRUCTIVE, EDIT, READ_ONLY } from '../documents.js'
 import { ok, tool } from '../results.js'
 import type { McpDeps } from '../server.js'
@@ -43,7 +43,7 @@ async function checkGroupId(deps: McpDeps, id: string): Promise<void> {
 }
 
 /** `list_redirects`, `create_redirect` and `delete_redirect`. */
-export function register(server: McpServer, deps: McpDeps, ctx: Ctx): void {
+export function register(server: ToolRegistrar, deps: McpDeps, ctx: Ctx): void {
   const run = <A>(fn: (args: A) => Promise<unknown>) => tool<A, unknown>(async (args) => ok(await fn(args)), deps.log)
 
   server.registerTool(

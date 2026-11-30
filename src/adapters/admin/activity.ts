@@ -4,7 +4,7 @@ import type { Activity, DocumentSummary, RevisionSource } from '../../core/types
 /** One line of recent activity: as the core reports it, or a burst of edits by one person collapsed into one. */
 export type ActivityLine =
   | Activity
-  | { kind: 'edits'; at: string; authorName: string; source: RevisionSource; documents: DocumentSummary[] }
+  | { kind: 'edits'; at: string; authorName: string; source: RevisionSource; via: string | null; documents: DocumentSummary[] }
 
 const BURST_GAP_MS = 10 * 60 * 1000
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -24,7 +24,7 @@ function dayLabel(at: Date, now: Date): string {
 /** Whether `item` (older) continues the run of edits that `line` (newer) ends with. */
 function continues(line: ActivityLine | undefined, item: Activity, last: string): boolean {
   if (line === undefined || item.kind !== 'edit' || (line.kind !== 'edit' && line.kind !== 'edits')) return false
-  if (line.authorName !== item.authorName || line.source !== item.source) return false
+  if (line.authorName !== item.authorName || line.source !== item.source || line.via !== item.via) return false
   return Date.parse(last) - Date.parse(item.at) <= BURST_GAP_MS
 }
 
@@ -51,6 +51,7 @@ export function groupActivity(items: readonly Activity[], now: Date): Array<{ da
           at: prev.at,
           authorName: prev.authorName,
           source: prev.source,
+          via: prev.via,
           documents: [prev.document],
         }
       }

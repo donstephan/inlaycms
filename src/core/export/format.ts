@@ -53,6 +53,7 @@ export interface RevisionRecord {
   message: string | null
   createdAt: string
   releaseId: string | null
+  via?: string | null
 }
 
 export interface PublishEventRecord {
@@ -64,6 +65,7 @@ export interface PublishEventRecord {
   source: RevisionSource
   message: string | null
   items: Array<{ documentId: string; revisionId: number | null; action: 'publish' | 'unpublish' }>
+  via?: string | null
 }
 
 export type ContentRecord = DocumentRecord | RevisionRecord | PublishEventRecord
@@ -174,6 +176,7 @@ const revisionRecord = z.object({
   message: nullableString,
   createdAt: z.string(),
   releaseId: nullableString.default(null),
+  via: nullableString.default(null),
 })
 
 const publishEventRecord = z.object({
@@ -187,6 +190,7 @@ const publishEventRecord = z.object({
   items: z.array(
     z.object({ documentId: z.string(), revisionId: nullableInt, action: z.enum(['publish', 'unpublish']) }),
   ),
+  via: nullableString.default(null),
 })
 
 export const contentRecordSchema = z.discriminatedUnion('record', [documentRecord, revisionRecord, publishEventRecord])

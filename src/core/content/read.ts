@@ -42,6 +42,7 @@ export function revisionMeta(rev: RevisionRow): RevisionMeta {
     authorName: rev.author_name,
     source: rev.source as RevisionSource,
     message: rev.message,
+    via: rev.via,
   }
 }
 

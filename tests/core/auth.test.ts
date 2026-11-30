@@ -203,9 +203,9 @@ describe('AuthService', () => {
   describe('API keys', () => {
     it('finds the key owner until the user is deleted', async () => {
       const { auth, db, editor, ownerKey, owner } = await makeAuth()
-      expect(await auth.apiKeyActor(ownerKey)).toEqual({ actor: owner, permissions: { release: [] } })
+      expect(await auth.apiKeyActor(ownerKey)).toMatchObject({ actor: owner, permissions: { release: [] } })
       const key = await auth.createApiKey(editor.id!, 'ci')
-      expect(await auth.apiKeyActor(key)).toEqual({ actor: editor, permissions: { release: [] } })
+      expect(await auth.apiKeyActor(key)).toMatchObject({ actor: editor, permissions: { release: [] } })
       await db.deleteFrom('user').where('id', '=', editor.id!).execute()
       expect(await auth.apiKeyActor(key)).toBeNull()
     })
@@ -213,7 +213,7 @@ describe('AuthService', () => {
     it('gives an owner a key that can push releases', async () => {
       const { auth, owner } = await makeAuth()
       const key = await auth.createApiKey(owner.id!, 'deploy', { permissions: { release: ['push'] } })
-      expect(await auth.apiKeyActor(key)).toEqual({ actor: owner, permissions: { release: ['push'] } })
+      expect(await auth.apiKeyActor(key)).toMatchObject({ actor: owner, permissions: { release: ['push'] } })
     })
 
     it("won't give an editor a key that can push releases", async () => {
@@ -289,9 +289,16 @@ describe('AuthService', () => {
       expect(await auth.bearerActor(await sign({ aud: `${TEST_BASE_URL}/other`, azp: 'client-1' }))).toBeNull()
       expect(await auth.bearerActor(await sign({ aud: auth.resource }))).toBeNull()
       expect(await auth.bearerActor(await sign({ aud: auth.resource, azp: 'client-1', iss: TEST_BASE_URL }))).toBeNull()
-      // The same claims with the right audience are accepted, so the rejections above aren't vacuous.
-      const ok = await auth.bearerActor(await sign({ aud: auth.resource, azp: 'client-1', scope: 'openid offline_access' }))
-      expect(ok).toMatchObject({ actor: editor, clientId: 'client-1', scopes: ['openid', 'offline_access'] })
+      // The same claims with the right audience are accepted once the user allows the client, so the rejections
+      // above aren't vacuous; without that consent they are refused too.
+      const good = { aud: auth.resource, azp: 'client-1', scope: 'openid offline_access' }
+      expect(await auth.bearerActor(await sign(good))).toBeNull()
+      const { adapter } = await auth.auth.$context
+      const at = new Date()
+      await adapter.create({ model: 'oauthClient', data: { clientId: 'client-1', name: 'Claude', redirectUris: ['https://example.com/cb'], createdAt: at, updatedAt: at } })
+      await adapter.create({ model: 'oauthConsent', data: { clientId: 'client-1', userId: editor.id!, scopes: ['openid'], createdAt: at, updatedAt: at } })
+      const ok = await auth.bearerActor(await sign(good))
+      expect(ok).toMatchObject({ actor: editor, clientId: 'client-1', scopes: ['openid', 'offline_access'], via: 'Claude' })
     })
   })
 

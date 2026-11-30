@@ -1,10 +1,10 @@
-import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import { formatDiff } from '../../../core/content/diff.js'
 import { InlayError } from '../../../core/errors.js'
 import { t } from '../../../core/messages/index.js'
 import type { Ctx } from '../../../core/types.js'
 import { previewLink } from '../../site/preview.js'
+import type { ToolRegistrar } from '../access.js'
 import { documentOf, EDIT, livePath, READ_ONLY } from '../documents.js'
 import { ok, tool } from '../results.js'
 import type { McpDeps } from '../server.js'
@@ -35,6 +35,7 @@ async function listRevisions(deps: McpDeps, args: z.infer<typeof listInput>) {
       author: r.authorName,
       source: r.source,
       message: r.message,
+      via: r.via,
       isHead: r.id === doc.headRev,
       isPublished: r.id === doc.publishedRev,
     })),
@@ -73,7 +74,7 @@ async function restoreRevision(deps: McpDeps, args: z.infer<typeof restoreInput>
 }
 
 /** `list_revisions`, `diff_revisions` and `restore_revision`. */
-export function register(server: McpServer, deps: McpDeps, ctx: Ctx): void {
+export function register(server: ToolRegistrar, deps: McpDeps, ctx: Ctx): void {
   const run = <A>(fn: (args: A) => Promise<unknown>) => tool<A, unknown>(async (args) => ok(await fn(args)), deps.log)
 
   server.registerTool(

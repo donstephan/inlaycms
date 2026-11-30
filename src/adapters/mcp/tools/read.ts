@@ -1,4 +1,3 @@
-import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import { agentLinks, toAgent } from '../../../core/agent/format.js'
 import { agentTypeSchema } from '../../../core/agent/schema.js'
@@ -11,6 +10,7 @@ import type { Registry } from '../../../core/registry/registry.js'
 import { singletonPath, withLocale } from '../../../core/site/paths.js'
 import type { Ctx, DocumentSummary, DocumentView } from '../../../core/types.js'
 import { previewLink } from '../../site/preview.js'
+import type { ToolRegistrar } from '../access.js'
 import { loadAgentRefs, pageUrl } from '../agent-refs.js'
 import { livePath, READ_ONLY } from '../documents.js'
 import { issueJson, ok, tool } from '../results.js'
@@ -304,7 +304,7 @@ async function findText(deps: McpDeps, args: z.infer<typeof findTextInput>) {
 }
 
 /** `describe_site`, `describe_type`, `get_document`, `search_entries`, `find_text` and `list_gaps`. */
-export function register(server: McpServer, deps: McpDeps, _ctx: Ctx): void {
+export function register(server: ToolRegistrar, deps: McpDeps, _ctx: Ctx): void {
   const run = <A>(fn: (args: A) => Promise<unknown> | unknown) =>
     tool<A, unknown>(async (args) => ok(await fn(args)), deps.log)
 

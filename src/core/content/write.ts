@@ -40,6 +40,7 @@ export async function insertRevision(
       message,
       created_at: at,
       release_id: ctx.releaseId ?? null,
+      via: ctx.via ?? null,
     })
     .returning('id')
     .executeTakeFirstOrThrow()

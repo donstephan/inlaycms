@@ -1,6 +1,10 @@
 import { createHash, randomBytes } from 'node:crypto'
+import { mkdtemp } from 'node:fs/promises'
 import { request as httpRequest } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import Sqlite from 'better-sqlite3'
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify'
 import { t } from '../../src/core/messages/index.js'
 import { escapeHtml } from '../../src/jsx/html.js'
@@ -134,9 +138,12 @@ function authorizeUrl(clientId: string, redirect: string) {
 }
 
 /** Registers a client, starts authorize, logs in as the owner and lands on the consent page. */
-async function toConsent(a: FastifyInstance, opts: { name?: string; redirect?: string; redirects?: string[]; password?: string } = {}) {
+async function toConsent(
+  a: FastifyInstance,
+  opts: { name?: string; redirect?: string; redirects?: string[]; password?: string; clientId?: string } = {},
+) {
   const redirect = opts.redirect ?? REDIRECT
-  const clientId = await register(a, opts.name, opts.redirects ?? [redirect])
+  const clientId = opts.clientId ?? (await register(a, opts.name, opts.redirects ?? [redirect]))
   const { url, verifier } = authorizeUrl(clientId, redirect)
   const authorize = await get(a, url)
   expect(authorize.statusCode, authorize.body).toBe(302)
@@ -164,6 +171,11 @@ function hiddenOauthQuery(body: string): string {
   const value = /name="oauth_query" value="([^"]*)"/.exec(body)?.[1]
   expect(value).toBeDefined()
   return (value ?? '').replaceAll('&amp;', '&')
+}
+
+/** Posts the consent form with Allow, choosing `level` (`null` leaves the field out). */
+function allowConsent(a: FastifyInstance, jar: Jar, consent: LightMyRequestResponse, level: string | null = 'full') {
+  return postForm(a, '/admin/consent', { accept: 'true', oauth_query: hiddenOauthQuery(consent.body), ...(level !== null && { level }) }, { jar })
 }
 
 async function exchange(a: FastifyInstance, clientId: string, code: string, verifier: string) {
@@ -208,7 +220,7 @@ describe('the OAuth flow', () => {
     expect(consent.body).toContain(escapeHtml(t('auth.consent.redirect', { host: 'localhost:7777' })))
     expect(consent.body).toContain(escapeHtml(t('auth.consent.scope.email')))
 
-    const allow = await postForm(a, '/admin/consent', { accept: 'true', oauth_query: hiddenOauthQuery(consent.body) }, { jar })
+    const allow = await allowConsent(a, jar, consent)
     expect(allow.statusCode, allow.body).toBe(302)
     const back = new URL(location(allow))
     expect(`${back.origin}${back.pathname}`).toBe(REDIRECT)
@@ -245,7 +257,7 @@ describe('the OAuth flow', () => {
     const { app: a, service, owner, ownerKey } = await withOwner()
     const tokenFor = async (password?: string) => {
       const { clientId, verifier, jar, consent } = await toConsent(a, password === undefined ? {} : { password })
-      const allow = await postForm(a, '/admin/consent', { accept: 'true', oauth_query: hiddenOauthQuery(consent.body) }, { jar })
+      const allow = await allowConsent(a, jar, consent)
       const code = new URL(location(allow)).searchParams.get('code')
       const token = await exchange(a, clientId, code!, verifier)
       expect(token.statusCode, token.body).toBe(200)
@@ -281,7 +293,7 @@ describe('the OAuth flow', () => {
     const { app: a, service, owner, ownerKey } = await withOwner()
     const tokenFor = async (password?: string) => {
       const { clientId, verifier, jar, consent } = await toConsent(a, password === undefined ? {} : { password })
-      const allow = await postForm(a, '/admin/consent', { accept: 'true', oauth_query: hiddenOauthQuery(consent.body) }, { jar })
+      const allow = await allowConsent(a, jar, consent)
       const code = new URL(location(allow)).searchParams.get('code')
       const token = await exchange(a, clientId, code!, verifier)
       expect(token.statusCode, token.body).toBe(200)
@@ -334,7 +346,7 @@ describe('the OAuth flow', () => {
     const { app: a } = await withOwner()
     const evil = 'https://evil.example/cb'
     const { clientId, jar, consent } = await toConsent(a, { redirects: [REDIRECT, evil] })
-    const allow = await postForm(a, '/admin/consent', { accept: 'true', oauth_query: hiddenOauthQuery(consent.body) }, { jar })
+    const allow = await allowConsent(a, jar, consent)
     expect(new URL(location(allow)).searchParams.get('code')).toBeTruthy()
 
     // Asked again even on a path that only reaches authorize once `.`, `..` or `%2e` segments are resolved.
@@ -363,7 +375,7 @@ describe('the OAuth flow', () => {
     const second = await get(a, location(await get(a, authorizeUrl(clientId, evil).url, jar)), jar)
     expect(second.statusCode).toBe(200)
     expect(second.body).toContain(escapeHtml(t('auth.consent.redirect', { host: 'evil.example' })))
-    const allowAgain = await postForm(a, '/admin/consent', { accept: 'true', oauth_query: hiddenOauthQuery(second.body) }, { jar })
+    const allowAgain = await allowConsent(a, jar, second)
     const back = new URL(location(allowAgain))
     expect(`${back.origin}${back.pathname}`).toBe(evil)
     expect(back.searchParams.get('code')).toBeTruthy()
@@ -409,8 +421,9 @@ describe('the consent page', () => {
     const { app: a } = await withOwner()
     const { jar, consent } = await toConsent(a)
     const query = hiddenOauthQuery(consent.body)
-    expect((await postForm(a, '/admin/consent', { accept: 'true', oauth_query: query }, { jar, origin: null })).statusCode).toBe(403)
-    const evil = await postForm(a, '/admin/consent', { accept: 'true', oauth_query: query }, { jar, origin: 'https://evil.example' })
+    const fields = { accept: 'true', level: 'full', oauth_query: query }
+    expect((await postForm(a, '/admin/consent', fields, { jar, origin: null })).statusCode).toBe(403)
+    const evil = await postForm(a, '/admin/consent', fields, { jar, origin: 'https://evil.example' })
     expect(evil.statusCode).toBe(403)
   })
 
@@ -418,7 +431,7 @@ describe('the consent page', () => {
     const { app: a } = await withOwner()
     const { jar, consent } = await toConsent(a)
     const query = hiddenOauthQuery(consent.body).replace('state-123', 'state-456')
-    const res = await postForm(a, '/admin/consent', { accept: 'true', oauth_query: query }, { jar })
+    const res = await postForm(a, '/admin/consent', { accept: 'true', level: 'full', oauth_query: query }, { jar })
     expect(res.statusCode).toBe(400)
     expect(res.headers.location).toBeUndefined()
   })
@@ -446,5 +459,366 @@ describe('/mcp', () => {
     const res = await mcp(a, { 'x-api-key': ownerKey, origin: 'https://evil.example' })
     expect(res.statusCode).toBe(403)
     expect((await mcp(a, { 'x-api-key': ownerKey, origin: ORIGIN })).statusCode).toBe(200)
+  })
+})
+
+/** Calls `/mcp` with an API key and returns the JSON-RPC `result`. */
+async function rpcKey(a: FastifyInstance, key: string, method: string, params: Record<string, unknown> = {}) {
+  const res = await a.inject({
+    method: 'POST',
+    url: '/mcp',
+    headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'x-api-key': key },
+    payload: { jsonrpc: '2.0', id: 1, method, params },
+  })
+  expect(res.statusCode, res.body).toBe(200)
+  const data = String(res.headers['content-type']).includes('text/event-stream')
+    ? res.body.split('\n').filter((line) => line.startsWith('data: ')).at(-1)?.slice('data: '.length) ?? ''
+    : res.body
+  return JSON.parse(data).result as Record<string, unknown>
+}
+
+async function keyTools(a: FastifyInstance, key: string): Promise<string[]> {
+  return ((await rpcKey(a, key, 'tools/list')) as { tools: { name: string }[] }).tools.map((tool) => tool.name)
+}
+
+/** Sends a JSON-RPC request to `/mcp` with a bearer token, and returns its `result` (JSON or a one-event stream). */
+async function rpc(a: FastifyInstance, token: string, method: string, params: Record<string, unknown> = {}) {
+  const res = await a.inject({
+    method: 'POST',
+    url: '/mcp',
+    headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: `Bearer ${token}` },
+    payload: { jsonrpc: '2.0', id: 1, method, params },
+  })
+  expect(res.statusCode, res.body).toBe(200)
+  const data = String(res.headers['content-type']).includes('text/event-stream')
+    ? res.body.split('\n').filter((line) => line.startsWith('data: ')).at(-1)?.slice('data: '.length) ?? ''
+    : res.body
+  const message = JSON.parse(data) as { result?: Record<string, unknown>; error?: unknown }
+  expect(message.error, data).toBeUndefined()
+  return message.result!
+}
+
+async function toolNames(a: FastifyInstance, token: string): Promise<string[]> {
+  const result = (await rpc(a, token, 'tools/list')) as { tools: { name: string }[] }
+  return result.tools.map((tool) => tool.name)
+}
+
+/** Connects an assistant at `level` through the consent page, and returns its tokens. */
+async function connect(a: FastifyInstance, opts: { level?: string; name?: string; clientId?: string } = {}) {
+  const { clientId, verifier, jar, consent } = await toConsent(a, {
+    ...(opts.name !== undefined && { name: opts.name }),
+    ...(opts.clientId !== undefined && { clientId: opts.clientId }),
+  })
+  expect(consent.statusCode, consent.body).toBe(200)
+  const allowed = await allowConsent(a, jar, consent, opts.level ?? 'full')
+  expect(allowed.statusCode, allowed.body).toBe(302)
+  const code = new URL(location(allowed)).searchParams.get('code')
+  expect(code).toBeTruthy()
+  const token = await exchange(a, clientId, code!, verifier)
+  expect(token.statusCode, token.body).toBe(200)
+  return { clientId, access: token.json().access_token as string, refresh: token.json().refresh_token as string }
+}
+
+function refresh(a: FastifyInstance, clientId: string, refreshToken: string) {
+  return a.inject({
+    method: 'POST',
+    url: '/api/auth/oauth2/token',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    payload: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refreshToken, client_id: clientId, resource: RESOURCE }).toString(),
+  })
+}
+
+describe('assistant access', () => {
+  it('offers three levels on the consent page, with Everything chosen', async () => {
+    const { app: a } = await withOwner()
+    const { consent } = await toConsent(a)
+    expect(consent.statusCode).toBe(200)
+    expect(consent.body).toContain(escapeHtml(t('auth.consent.level', { client: 'Claude' })))
+    expect(consent.body).toContain(escapeHtml(t('auth.consent.intro', { client: 'Claude', name: 'Olivia Owner' })))
+    const radios = [...consent.body.matchAll(/<input type="radio"[^>]*>/g)].map((m) => m[0])
+    expect(radios).toHaveLength(3)
+    const [full, drafts, read] = radios
+    expect(full).toContain('id="level-full"')
+    expect(full).toContain('value="full"')
+    expect(full).toContain(' checked')
+    expect(drafts).toContain('id="level-drafts"')
+    expect(drafts).not.toContain(' checked')
+    expect(read).toContain('id="level-read"')
+    expect(read).not.toContain(' checked')
+    for (const id of ['access.full', 'access.full.hint', 'access.drafts', 'access.drafts.hint', 'access.read', 'access.read.hint'] as const) {
+      expect(consent.body).toContain(escapeHtml(t(id)))
+    }
+  })
+
+  it('limits the tools to the level chosen on the consent page', async () => {
+    const { app: a, service, owner } = await withOwner()
+    const reader = await connect(a, { level: 'read' })
+    const readTools = await toolNames(a, reader.access)
+    expect(readTools).toContain('get_document')
+    expect(readTools).not.toContain('update_document')
+    expect((await service.bearerActor(reader.access))?.access).toBe('read')
+
+    const drafter = await connect(a, { level: 'drafts' })
+    const draftTools = await toolNames(a, drafter.access)
+    expect(draftTools).toContain('update_document')
+    expect(draftTools).not.toContain('publish')
+
+    const levels = Object.fromEntries((await service.listAssistants(owner.actor.id!)).map((as) => [as.clientId, as.access]))
+    expect(levels).toEqual({ [reader.clientId]: 'read', [drafter.clientId]: 'drafts' })
+  })
+
+  it('refuses a made-up level and records nothing', async () => {
+    const { app: a, service, owner } = await withOwner()
+    const { jar, consent, clientId, verifier } = await toConsent(a)
+    for (const level of ['admin', null]) {
+      const res = await allowConsent(a, jar, consent, level)
+      expect(res.statusCode, String(level)).toBe(400)
+      expect(location(res)).not.toContain('code=')
+      expect(await service.listAssistants(owner.actor.id!)).toEqual([])
+    }
+    // Nothing reached better-auth: the same request can still be allowed, once, with a real level.
+    const allowed = await allowConsent(a, jar, consent, 'read')
+    expect(allowed.statusCode, allowed.body).toBe(302)
+    const code = new URL(location(allowed)).searchParams.get('code')
+    const token = await exchange(a, clientId, code!, verifier)
+    expect(token.statusCode, token.body).toBe(200)
+    expect(await toolNames(a, token.json().access_token as string)).not.toContain('update_document')
+  })
+
+  it('saves nothing when the user denies', async () => {
+    const { app: a, service, owner } = await withOwner()
+    const { jar, consent } = await toConsent(a)
+    const deny = await postForm(a, '/admin/consent', { accept: 'false', level: 'admin', oauth_query: hiddenOauthQuery(consent.body) }, { jar })
+    expect(deny.statusCode).toBe(302)
+    expect(new URL(location(deny)).searchParams.get('error')).toBe('access_denied')
+    expect(await service.listAssistants(owner.actor.id!)).toEqual([])
+  })
+
+  it('applies a changed level to the next request', async () => {
+    const { app: a, service, owner } = await withOwner()
+    const { clientId, access } = await connect(a)
+    expect(await toolNames(a, access)).toContain('update_document')
+    await service.setAssistantAccess(owner.actor.id!, clientId, 'read')
+    const tools = await toolNames(a, access)
+    expect(tools).toContain('get_document')
+    expect(tools).not.toContain('update_document')
+    expect((await service.listAssistants(owner.actor.id!))[0]?.access).toBe('read')
+  })
+
+  it('treats a connection from before levels as full', async () => {
+    const file = join(await mkdtemp(join(tmpdir(), 'inlay-oauth-')), 'site.db')
+    const made = await makeApp({ withOwner: true, db: file })
+    open.push(made.app)
+    const { app: a, service, owner } = made
+    const { clientId, access } = await connect(a, { level: 'read' })
+    const raw = new Sqlite(file)
+    try {
+      expect(raw.prepare('DELETE FROM assistant_access').run().changes).toBe(1)
+    } finally {
+      raw.close()
+    }
+    expect(await toolNames(a, access)).toContain('publish')
+    expect((await service.bearerActor(access))?.access).toBe('full')
+    expect((await service.listAssistants(owner.actor.id!)).map((as) => [as.clientId, as.access])).toEqual([[clientId, 'full']])
+  })
+
+  it('disconnects one assistant and leaves the other working', async () => {
+    const { app: a, service, owner } = await withOwner()
+    const alpha = await connect(a, { name: 'Alpha' })
+    const beta = await connect(a, { name: 'Beta' })
+    await service.disconnectAssistant(owner.actor.id!, alpha.clientId)
+
+    expectUnauthorized(await mcp(a, { authorization: `Bearer ${alpha.access}` }))
+    expect(await service.bearerActor(alpha.access)).toBeNull()
+    expect((await refresh(a, alpha.clientId, alpha.refresh)).statusCode).toBeGreaterThanOrEqual(400)
+    expect((await mcp(a, { authorization: `Bearer ${beta.access}` })).statusCode).toBe(200)
+    const renewed = await refresh(a, beta.clientId, beta.refresh)
+    expect(renewed.statusCode, renewed.body).toBe(200)
+    expect((await service.listAssistants(owner.actor.id!)).map((as) => as.name)).toEqual(['Beta'])
+  })
+
+  it('lets a disconnected assistant connect again, at the level chosen then', async () => {
+    const { app: a, service, owner } = await withOwner()
+    const first = await connect(a)
+    await service.disconnectAssistant(owner.actor.id!, first.clientId)
+    expectUnauthorized(await mcp(a, { authorization: `Bearer ${first.access}` }))
+
+    // The cutoff covers whole seconds, up to and including the one it was set in.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(Date.now() + 2000)
+    const again = await connect(a, { clientId: first.clientId, level: 'read' })
+    const tools = await toolNames(a, again.access)
+    expect(tools).toContain('get_document')
+    expect(tools).not.toContain('update_document')
+    expect((await service.listAssistants(owner.actor.id!)).map((as) => [as.clientId, as.access])).toEqual([[first.clientId, 'read']])
+    expectUnauthorized(await mcp(a, { authorization: `Bearer ${first.access}` }))
+  })
+
+  it('refuses a code allowed before a disconnect and exchanged after it', async () => {
+    const { app: a, service, owner } = await withOwner()
+    const { clientId, verifier, jar, consent } = await toConsent(a)
+    const allowed = await allowConsent(a, jar, consent)
+    expect(allowed.statusCode, allowed.body).toBe(302)
+    const code = new URL(location(allowed)).searchParams.get('code')
+    expect(code).toBeTruthy()
+    await service.disconnectAssistant(owner.actor.id!, clientId)
+
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(Date.now() + 2000)
+    // better-auth still honours the code, so the tokens it mints must be what fails.
+    const token = await exchange(a, clientId, code!, verifier)
+    expect(token.statusCode, token.body).toBe(200)
+    const late = token.json() as { access_token: string; refresh_token: string }
+    expectUnauthorized(await mcp(a, { authorization: `Bearer ${late.access_token}` }))
+    const renewed = await refresh(a, clientId, late.refresh_token)
+    if (renewed.statusCode === 200) expectUnauthorized(await mcp(a, { authorization: `Bearer ${renewed.json().access_token as string}` }))
+    expect(await service.listAssistants(owner.actor.id!)).toEqual([])
+  })
+
+  it('refuses an assistant whose consent is gone, however it went', async () => {
+    const { app: a, service } = await withOwner()
+    const { clientId, access } = await connect(a)
+    const { adapter } = await service.auth.$context
+    await adapter.deleteMany({ model: 'oauthConsent', where: [{ field: 'clientId', value: clientId }] })
+    expectUnauthorized(await mcp(a, { authorization: `Bearer ${access}` }))
+    expect(await service.bearerActor(access)).toBeNull()
+  })
+
+  it("keeps a connected assistant's level when better-auth refuses the consent", async () => {
+    const { app: a, service, owner } = await withOwner()
+    const { clientId } = await connect(a)
+    await service.setAssistantAccess(owner.actor.id!, clientId, 'read')
+    const { jar, consent } = await toConsent(a, { clientId })
+    const query = hiddenOauthQuery(consent.body).replace('state-123', 'state-456')
+    const res = await postForm(a, '/admin/consent', { accept: 'true', level: 'full', oauth_query: query }, { jar })
+    expect(res.statusCode).toBe(400)
+    expect(await service.assistantAccess(owner.actor.id!, clientId)).toBe('read')
+  })
+
+  it('records a level before better-auth records the consent', async () => {
+    const { app: a, service, owner } = await withOwner()
+    const { clientId, jar, consent } = await toConsent(a)
+    expect(await service.assistantAccess(owner.actor.id!, clientId)).toBeNull()
+    const query = hiddenOauthQuery(consent.body).replace('state-123', 'state-456')
+    // Refused by better-auth, so no consent: the level waiting for it is harmless, and isn't listed.
+    expect((await postForm(a, '/admin/consent', { accept: 'true', level: 'drafts', oauth_query: query }, { jar })).statusCode).toBe(400)
+    expect(await service.assistantAccess(owner.actor.id!, clientId)).toBe('drafts')
+    expect(await service.listAssistants(owner.actor.id!)).toEqual([])
+  })
+
+  it('records a cleaned-up name for an assistant that registered a hostile one', async () => {
+    const { app: a, service } = await withOwner()
+    const { access } = await connect(a, { name: `Claude‮gnp.exe\n${'x'.repeat(10_000)}` })
+    expect((await service.bearerActor(access))?.via).toBe(`Claudegnp.exe ${'x'.repeat(50)}`)
+  })
+
+  it('offers the level an assistant already has when it connects again', async () => {
+    const { app: a, service, owner } = await withOwner()
+    const { clientId } = await connect(a)
+    await service.setAssistantAccess(owner.actor.id!, clientId, 'read')
+    const checked = (body: string) =>
+      [...body.matchAll(/<input type="radio"[^>]*>/g)].map((m) => m[0]).filter((radio) => radio.includes(' checked')).map((radio) => /id="([^"]*)"/.exec(radio)?.[1])
+
+    const again = await toConsent(a, { clientId })
+    expect(again.consent.statusCode, again.consent.body).toBe(200)
+    expect(checked(again.consent.body)).toEqual(['level-read'])
+
+    await service.disconnectAssistant(owner.actor.id!, clientId)
+    const back = await toConsent(a, { clientId })
+    expect(back.consent.statusCode, back.consent.body).toBe(200)
+    expect(checked(back.consent.body)).toEqual(['level-read'])
+
+    // Another user, or another client, still starts at Everything.
+    const fresh = await toConsent(a)
+    expect(checked(fresh.consent.body)).toEqual(['level-full'])
+  })
+
+  it("can't change or disconnect an assistant the user never allowed", async () => {
+    const { app: a, service, owner, editor } = await withOwner()
+    const { clientId, access } = await connect(a)
+    for (const [userId, client] of [
+      [owner.actor.id!, 'nobody'],
+      [editor.actor.id!, clientId],
+    ] as const) {
+      await expect(service.setAssistantAccess(userId, client, 'read')).rejects.toMatchObject({ code: 'not_found', messageId: 'error.assistantNotFound' })
+      await expect(service.disconnectAssistant(userId, client)).rejects.toMatchObject({ code: 'not_found', messageId: 'error.assistantNotFound' })
+    }
+    expect(await toolNames(a, access)).toContain('publish')
+  })
+
+  it('records the assistant on what it saves', async () => {
+    const { app: a, core, service } = await withOwner()
+    const { access } = await connect(a, { name: 'Claude' })
+    expect((await service.bearerActor(access))?.via).toBe('Claude')
+    const doc = (await core.findSingleton('home'))!
+    const result = (await rpc(a, access, 'tools/call', {
+      name: 'update_document',
+      arguments: { id: doc.id, baseRevisionId: doc.headRev, changes: [{ path: 'slots.hero.data.headline', value: 'Hello' }] },
+    })) as { isError?: boolean; content: unknown }
+    expect(result.isError ?? false, JSON.stringify(result.content)).toBe(false)
+    expect((await core.listRevisions(doc.id))[0]?.via).toBe('Claude')
+  })
+})
+
+describe('API key access', () => {
+  it('limits an API key to its level', async () => {
+    const { app: a, service, owner } = await withOwner()
+    const key = await service.createApiKey(owner.actor.id!, 'CI drafts', { access: 'drafts' })
+    const tools = await keyTools(a, key)
+    expect(tools).toContain('update_document')
+    expect(tools).not.toContain('delete_entry')
+    expect((await service.apiKeyActor(key))?.access).toBe('drafts')
+    expect((await service.apiKeyActor(key))?.via).toBe('CI drafts')
+  })
+
+  it('gives a key made without a level, or from before levels, everything', async () => {
+    const file = join(await mkdtemp(join(tmpdir(), 'inlay-oauth-')), 'site.db')
+    const made = await makeApp({ withOwner: true, db: file })
+    open.push(made.app)
+    const { app: a, service, owner } = made
+    const key = await service.createApiKey(owner.actor.id!, 'Old')
+    expect(await keyTools(a, key)).toContain('publish')
+    const raw = new Sqlite(file)
+    try {
+      expect(raw.prepare('UPDATE apikey SET permissions = NULL WHERE name = ?').run('Old').changes).toBe(1)
+    } finally {
+      raw.close()
+    }
+    expect(await keyTools(a, key)).toContain('publish')
+    expect((await service.apiKeyActor(key))?.access).toBe('full')
+  })
+
+  it("changes a key's level, for its owner only", async () => {
+    const { app: a, service, owner, editor } = await withOwner()
+    const key = await service.createApiKey(owner.actor.id!, 'Mine')
+    const id = (await service.listApiKeys(owner.actor.id!)).find((k) => k.name === 'Mine')!.id
+    await service.setApiKeyAccess(owner.actor.id!, id, 'read')
+    const tools = await keyTools(a, key)
+    expect(tools).toContain('get_document')
+    expect(tools).not.toContain('update_document')
+    expect((await service.listApiKeys(owner.actor.id!)).find((k) => k.id === id)?.access).toBe('read')
+    await expect(service.setApiKeyAccess(editor.actor.id!, id, 'full')).rejects.toMatchObject({ code: 'not_found' })
+  })
+
+  it('refuses a level on a push key', async () => {
+    const { app: a, service, owner, pushKey } = await withOwner()
+    const info = (await service.listApiKeys(owner.actor.id!)).find((k) => k.name === 'push key')!
+    expect(info.access).toBeNull()
+    await expect(service.setApiKeyAccess(owner.actor.id!, info.id, 'read')).rejects.toMatchObject({ code: 'forbidden' })
+    expectUnauthorized(await mcp(a, { 'x-api-key': pushKey }))
+    // Refused at /mcp before its level is read, and the level fails closed anyway.
+    expect((await service.apiKeyActor(pushKey))?.access).toBe('read')
+  })
+
+  it('records the key on what it saves', async () => {
+    const { app: a, service, owner, core } = await withOwner()
+    const key = await service.createApiKey(owner.actor.id!, 'CI drafts', { access: 'drafts' })
+    const doc = (await core.findSingleton('home'))!
+    const saved = await rpcKey(a, key, 'tools/call', {
+      name: 'update_document',
+      arguments: { id: doc.id, baseRevisionId: doc.headRev, changes: [{ path: 'slots.hero.data.headline', value: 'Hello' }] },
+    })
+    expect(saved.isError, JSON.stringify(saved)).toBeFalsy()
+    expect((await core.listRevisions(doc.id))[0]!.via).toBe('CI drafts')
   })
 })

@@ -538,7 +538,7 @@ export const en = {
   'error.transactionWrite':
     "This can't run inside another database transaction, because it has to lock the database for writing before it reads anything.",
   'cli.usage':
-    'Usage: inlaycms <command> [options]\n\nCommands:\n  serve    Run the site and the admin from the data folder set in INLAY_DATA_DIR (the other settings are INLAY_ environment variables)\n  dev [--config <file>] [--port <n>]\n           Run the site from its source on this computer (default port 3000), restarting it when a file changes; its data goes in a data folder next to the config file\n  push <host> [--file <file>] [--activate] [--dry-run] [--name <name>] [--token <token>] [--key <file>] [--no-typecheck] [--insecure]\n           Send a release to the server at <host> (an http:// or https:// address) and print what it changes: the site is packed first unless --file names a release file\n  activate <host> <id> [--token <token>] [--insecure]\n           Make a release on the server at <host> live, also to go back to an earlier one\n  activate <file-or-id> [--data <dir>] [--name <name>] [--server-stopped]\n           Make a release live while the server is stopped: a release file is stored first, an ID names a stored release\n  releases <host> [--token <token>] [--json] [--insecure]\n           List the releases on the server at <host>\n  releases [--data <dir>] [--json]\n           List the releases in the server\'s data folder\n  check    Check the database updates and starting content the site code needs, without changing anything\n           With --export <file>, check an export file instead\n  backup   Write a backup archive of the database and media\n  export [--out <file>]\n           Write all content and media to an export archive (default: inlay-export-<time>.tar.gz)\n  import <file> [--dry-run] [--server-stopped]\n           Replace the content with an export; --dry-run only reports what would happen\n  restore-backup <file> [--server-stopped]\n           Replace the database and media with a backup, and the live release with the one in it (the server must be stopped)\n  create-owner --email <email> --name <name>\n           Create the owner of the site; the password is read from the terminal or stdin\n  create-token --email <email> --name <name> [--push]\n           Make an API key for a user and print it, only this once; with --push, a push token for inlaycms push (owners only)\n  reset-password --email <email>\n           Set a new password for a user, for when they are locked out; the password is read from the terminal or stdin. They are signed out everywhere and their API keys stop working\n  reset-two-factor --email <email>\n           Turn off two-step login for a user who has lost their phone; they are signed out everywhere and can set it up again\n  keygen [--out <dir>] [--name <name>]\n           Make a key pair for signing releases (default: inlay.key and inlay.pub in the current directory)\n  pack [--key <file>] [--out <file>] [--name <name>] [--no-typecheck]\n           Make a signed release file of the site (default: <name>.tgz in the current directory)\n\nOptions:\n  --config <file>      Config file (default: inlay.config.ts, .js or .mjs in the current directory)\n  --port <n>           dev only: the port to run the site on (default: INLAY_PORT or 3000)\n  --db <file>          The database file, instead of the one in the config file\n  --data <dir>         The data folder of a host, instead of INLAY_DATA_DIR: activate and releases without a <host> always use one; backup, export, import, restore-backup, create-owner, create-token, reset-password and reset-two-factor use it instead of a config file (and use INLAY_DATA_DIR when there is no config file)\n  --token <token>      push, and activate and releases with a <host>: the push token (default: INLAY_PUSH_TOKEN)\n  --insecure           push, and activate and releases with a <host>: allow an http:// address that isn\'t this computer\n  --file <file>        push only: send this release file instead of packing the site\n  --activate           push only: make the release live once the server has it (not with --dry-run)\n  --export <file>      check only: check this export file instead of the database\n  --out <path>         export and pack: where to write the file; keygen: the folder for the keys\n  --name <name>        create-owner: the owner name; create-token: the key name; keygen: the key file name (default: inlay); pack, push and activate: the release name\n  --key <file>         pack and push: the private key to sign with (default: INLAY_SIGNING_KEY, the key itself or a path to it)\n  --no-typecheck       pack and push: skip the type check of the site code\n  --push               create-token only: let the key push and make releases live\n  --dry-run            import: report what would be restored, change nothing; push: report what the release would change, keep nothing\n  --server-stopped     import, restore-backup and activate: go ahead even though the database looks in use\n  --json               check, import --dry-run and releases: print the report as JSON\n  --help               Show this help',
+    'Usage: inlaycms <command> [options]\n\nCommands:\n  serve    Run the site and the admin from the data folder set in INLAY_DATA_DIR (the other settings are INLAY_ environment variables)\n  dev [--config <file>] [--port <n>]\n           Run the site from its source on this computer (default port 3000), restarting it when a file changes; its data goes in a data folder next to the config file\n  push <host> [--file <file>] [--activate] [--dry-run] [--name <name>] [--token <token>] [--key <file>] [--no-typecheck] [--insecure]\n           Send a release to the server at <host> (an http:// or https:// address) and print what it changes: the site is packed first unless --file names a release file\n  activate <host> <id> [--token <token>] [--insecure]\n           Make a release on the server at <host> live, also to go back to an earlier one\n  activate <file-or-id> [--data <dir>] [--name <name>] [--server-stopped]\n           Make a release live while the server is stopped: a release file is stored first, an ID names a stored release\n  releases <host> [--token <token>] [--json] [--insecure]\n           List the releases on the server at <host>\n  releases [--data <dir>] [--json]\n           List the releases in the server\'s data folder\n  check    Check the database updates and starting content the site code needs, without changing anything\n           With --export <file>, check an export file instead\n  backup   Write a backup archive of the database and media\n  export [--out <file>]\n           Write all content and media to an export archive (default: inlay-export-<time>.tar.gz)\n  import <file> [--dry-run] [--server-stopped]\n           Replace the content with an export; --dry-run only reports what would happen\n  restore-backup <file> [--server-stopped]\n           Replace the database and media with a backup, and the live release with the one in it (the server must be stopped)\n  create-owner --email <email> --name <name>\n           Create the owner of the site; the password is read from the terminal or stdin\n  create-token --email <email> --name <name> [--access <read|drafts|full>] [--push]\n           Make an API key for a user and print it, only this once; --access is what an AI assistant using it may do (default: full); with --push, a push token for inlaycms push (owners only)\n  reset-password --email <email>\n           Set a new password for a user, for when they are locked out; the password is read from the terminal or stdin. They are signed out everywhere and their API keys stop working\n  reset-two-factor --email <email>\n           Turn off two-step login for a user who has lost their phone; they are signed out everywhere and can set it up again\n  keygen [--out <dir>] [--name <name>]\n           Make a key pair for signing releases (default: inlay.key and inlay.pub in the current directory)\n  pack [--key <file>] [--out <file>] [--name <name>] [--no-typecheck]\n           Make a signed release file of the site (default: <name>.tgz in the current directory)\n\nOptions:\n  --config <file>      Config file (default: inlay.config.ts, .js or .mjs in the current directory)\n  --port <n>           dev only: the port to run the site on (default: INLAY_PORT or 3000)\n  --db <file>          The database file, instead of the one in the config file\n  --data <dir>         The data folder of a host, instead of INLAY_DATA_DIR: activate and releases without a <host> always use one; backup, export, import, restore-backup, create-owner, create-token, reset-password and reset-two-factor use it instead of a config file (and use INLAY_DATA_DIR when there is no config file)\n  --token <token>      push, and activate and releases with a <host>: the push token (default: INLAY_PUSH_TOKEN)\n  --insecure           push, and activate and releases with a <host>: allow an http:// address that isn\'t this computer\n  --file <file>        push only: send this release file instead of packing the site\n  --activate           push only: make the release live once the server has it (not with --dry-run)\n  --export <file>      check only: check this export file instead of the database\n  --out <path>         export and pack: where to write the file; keygen: the folder for the keys\n  --name <name>        create-owner: the owner name; create-token: the key name; keygen: the key file name (default: inlay); pack, push and activate: the release name\n  --key <file>         pack and push: the private key to sign with (default: INLAY_SIGNING_KEY, the key itself or a path to it)\n  --no-typecheck       pack and push: skip the type check of the site code\n  --push               create-token only: let the key push and make releases live\n  --dry-run            import: report what would be restored, change nothing; push: report what the release would change, keep nothing\n  --server-stopped     import, restore-backup and activate: go ahead even though the database looks in use\n  --json               check, import --dry-run and releases: print the report as JSON\n  --help               Show this help',
   'cli.keygenExists': 'There is already a key at {path}. It was left alone; pick another name with --name or folder with --out.',
   'cli.keygenDone':
     'Key pair written to {key} (keep it secret) and {pub}.\nPublic key: {publicKey}\nTo trust releases signed with it, set INLAY_TRUSTED_KEYS to the public key on the host.',
@@ -601,6 +601,8 @@ export const en = {
   'cli.activationWarnings':
     "{count} shipped {count|slug or path was|slugs or paths were} already taken and something else was used instead; the server's messages say which.",
   'cli.tokenCreated': 'API key {name} made for {email}. This is the only time it is shown, so keep it somewhere safe.',
+  'cli.tokenBadAccess': '--access must be read, drafts or full.',
+  'cli.tokenPushAccess': "--access can't be used with --push: a push token can't read or change content.",
   'cli.pushTokenCreated':
     'Push token {name} made for {email}. This is the only time it is shown, so keep it somewhere safe. Use it with inlaycms push --token, or as INLAY_PUSH_TOKEN.',
   'cli.passwordReset':
@@ -751,6 +753,7 @@ export const en = {
   'error.removeSelf': "You can't remove your own account. Another owner can remove it for you.",
   'error.userNotFound': "We couldn't find this user. They may have been removed.",
   'error.apiKeyNotFound': "We couldn't find this API key. It may have been revoked already.",
+  'error.assistantNotFound': "That assistant isn't connected to your account.",
   'role.owner': 'owner',
   'role.editor': 'editor',
   'admin.title': 'Inlay',
@@ -855,6 +858,8 @@ export const en = {
   'admin.notice.userAdded': 'The user is added. Give them their password so they can log in.',
   'admin.notice.userUpdated': 'The user is updated.',
   'admin.notice.userRemoved': 'The user is removed.',
+  'admin.notice.assistantDisconnected': 'The assistant is disconnected. It can no longer read or change the site.',
+  'admin.notice.accessChanged': 'Access changed. It applies to the next thing the assistant does.',
   'admin.notice.keyRevoked': 'The API key is revoked. Anything using it can no longer edit the site.',
   'admin.notice.twoStepOn': 'Two-step login is on. Your other sessions were logged out.',
   'admin.notice.twoStepOff': 'Two-step login is off.',
@@ -1028,7 +1033,13 @@ export const en = {
   'admin.account.assistantReturnsTo': 'Returns to',
   'admin.account.assistantConnected': 'Connected',
   'admin.account.noAssistants': 'No assistants connected yet.',
-  'admin.account.assistantsNote': 'These are the assistants you have allowed. When you change your password, each one has to connect again.',
+  'admin.account.assistantsNote': 'These are the assistants you have allowed. Disconnect one to end its access; it can ask to connect again.',
+  'admin.account.access': 'Access',
+  'admin.account.accessSave': 'Save',
+  'admin.account.accessLabel': 'What {name} may do',
+  'admin.account.disconnect': 'Disconnect',
+  'admin.account.disconnectLabel': 'Disconnect {name}',
+  'admin.account.keyAccess': 'What may it do?',
   'admin.account.keysHeading': 'API keys',
   'admin.account.keysIntro':
     'An API key lets a program or an AI assistant edit this site as you. Anyone who has the key can do what you can, so keep it secret, and revoke any key you no longer use.',
@@ -1171,6 +1182,7 @@ export const en = {
   'admin.activity.published': '{name} published {titles}',
   'admin.activity.unpublished': '{name} took {titles} off the site',
   'admin.activity.viaAssistant': 'using the assistant',
+  'admin.activity.viaNamed': 'using {via}',
   'admin.activity.viaSource': '({source})',
   'admin.activity.edits': '({count} edits)',
   'admin.dashboard.addNew': 'Add new',
@@ -1291,6 +1303,7 @@ export const en = {
   'admin.editor.missingLocale': '{name}: not translated yet',
   'admin.editor.lastSaved': 'Last saved',
   'admin.editor.savedBy': 'by {name} ({source})',
+  'admin.editor.savedByVia': 'by {name} ({source}: {via})',
   'admin.editor.actions': 'Page actions',
   'admin.editor.save': 'Save',
   'admin.editor.preview': 'Save and preview',
@@ -1320,6 +1333,7 @@ export const en = {
   'admin.history.when': 'When',
   'admin.history.author': 'Saved by',
   'admin.history.how': 'How',
+  'admin.history.howVia': '{source}: {via}',
   'admin.history.message': 'Note',
   'admin.history.state': 'State',
   'admin.history.view': 'View this version',
@@ -1497,7 +1511,14 @@ export const en = {
   'auth.badOrigin':
     "This form was sent from another website, so it wasn't accepted. Go back to this site's page and try again.",
   'auth.consent.title': 'Connect {client} to this site?',
-  'auth.consent.intro': '{client} will be able to read and change this site as {name}.',
+  'auth.consent.intro': '{client} will work on this site as {name}.',
+  'auth.consent.level': 'How much may {client} do?',
+  'access.full': 'Everything',
+  'access.full.hint': 'Read, write drafts, delete, change redirects, and publish once you confirm.',
+  'access.drafts': 'Drafts only',
+  'access.drafts.hint': 'Read and write drafts. Nothing visitors see changes until you publish it yourself.',
+  'access.read': 'Read only',
+  'access.read.hint': "Read the site, including drafts. It can't change anything.",
   'auth.consent.redirect': "After you choose, you'll be sent to {host}. Only allow this if you recognize that address.",
   'auth.consent.hosts': '{client} can send you back to these addresses: {hosts}.',
   'auth.consent.manyHosts':
@@ -1529,6 +1550,11 @@ export const en = {
     '- Rich text is Markdown. Link to a page of this site with [text](inlay:document/<groupId>), and show an image from the media library with ![description](inlay:media/<id>). get_document lists what each of these links points to.',
     '- Check with the user before deleting anything.',
   ].join('\n'),
+  'mcp.instructions.drafts':
+    "This connection can read the site and save drafts. It can't publish, delete, set default alt text or change redirects. If the user asks for one of those, tell them to do it in the admin, or to change this connection's access on their Account page.",
+  'mcp.instructions.read':
+    "This connection can only read the site. It can't change anything. If the user asks for a change, tell them to change this connection's access on their Account page in the admin.",
+  'mcp.toolUnclassified': 'The tool {name} has no access level.',
   'mcp.siteGuide': "Guide from the site's developer:",
   'mcp.unexpected':
     'Something went wrong on the site while doing that. Try again, and tell the user if it keeps happening.',

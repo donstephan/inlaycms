@@ -227,7 +227,8 @@ function GapsCard({ ctx, gaps }: { ctx: AdminContext; gaps: GapSummary[] }) {
   )
 }
 
-function via(source: Activity['source']): string {
+function via(source: Activity['source'], named: string | null): string {
+  if (named !== null) return t('admin.activity.viaNamed', { via: named })
   if (source === 'mcp') return t('admin.activity.viaAssistant')
   if (source === 'admin') return ''
   return t('admin.activity.viaSource', { source: sourceLabel(source) })
@@ -239,7 +240,7 @@ function LineText({ ctx, line }: { ctx: AdminContext; line: ActivityLine }) {
   switch (line.kind) {
     case 'edit': {
       const type = ctx.core.registry.types.get(line.document.type)
-      const tail = joined(via(line.source), line.count > 1 ? t('admin.activity.edits', { count: line.count }) : '')
+      const tail = joined(via(line.source, line.via), line.count > 1 ? t('admin.activity.edits', { count: line.count }) : '')
       return (
         <>
           <a href={editorLink(line.document)} class="hover:underline">
@@ -253,7 +254,7 @@ function LineText({ ctx, line }: { ctx: AdminContext; line: ActivityLine }) {
     case 'edits': {
       const params = { name: line.authorName, count: line.documents.length }
       if (line.source === 'release') return <>{t('admin.activity.shipped', { count: params.count })}</>
-      return <>{joined(t('admin.activity.changedMany', params), via(line.source))}</>
+      return <>{joined(t('admin.activity.changedMany', params), via(line.source, line.via))}</>
     }
     case 'publish':
     case 'unpublish': {
@@ -261,7 +262,7 @@ function LineText({ ctx, line }: { ctx: AdminContext; line: ActivityLine }) {
         name: line.authorName,
         titles: line.documents.map((d) => d.title).join(', '),
       })
-      return <>{joined(main, via(line.source))}</>
+      return <>{joined(main, via(line.source, line.via))}</>
     }
   }
 }

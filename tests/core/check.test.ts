@@ -65,10 +65,12 @@ const teamSite = (photo: string): SiteDefinition =>
     ],
   })
 
-/** Takes the database back to before its newest system migration (0008), so a check has it pending. */
+/** Takes the database back to before its newest system migration (0009), so a check has it pending. */
 async function dropLastMigration(db: Kysely<Database>): Promise<void> {
-  await sql`DROP TABLE integrations`.execute(db)
-  await sql`DELETE FROM kysely_migration WHERE name = '0008_integrations'`.execute(db)
+  await sql`DROP TABLE assistant_access`.execute(db)
+  await sql`ALTER TABLE revisions DROP COLUMN via`.execute(db)
+  await sql`ALTER TABLE publish_events DROP COLUMN via`.execute(db)
+  await sql`DELETE FROM kysely_migration WHERE name = '0009_assistant_access'`.execute(db)
 }
 
 describe('checkDatabase', () => {
@@ -245,7 +247,7 @@ describe('checkDatabase', () => {
     await db.destroy()
 
     const report = await checkDatabase({ site, db: path })
-    expect(report.systemMigrations).toEqual(['0002_media', '0003_redirects', '0004_token_cutoffs', '0005_site_lock', '0006_releases', '0007_published_at', '0008_integrations'])
+    expect(report.systemMigrations).toEqual(['0002_media', '0003_redirects', '0004_token_cutoffs', '0005_site_lock', '0006_releases', '0007_published_at', '0008_integrations', '0009_assistant_access'])
     expect(report.ok).toBe(true)
   })
 

@@ -106,7 +106,7 @@ describe('user management', () => {
       { actor: editor, source: 'admin' },
     )
     const session = await sessionHeaders('eddie@example.com', 'editor-password')
-    expect(await auth.apiKeyActor(editorKey)).toEqual({ actor: editor, permissions: { release: [] } })
+    expect(await auth.apiKeyActor(editorKey)).toMatchObject({ actor: editor, permissions: { release: [] } })
 
     await auth.removeUser(owner, editor.id!)
     expect(await auth.actorForUser(editor.id!)).toBeNull()
@@ -156,7 +156,7 @@ describe('user management', () => {
     const [ownerKeyInfo] = await auth.listApiKeys(owner.id!)
     expect((await rejection(auth.deleteApiKey(editor.id!, ownerKeyInfo!.id))).code).toBe('not_found')
     expect((await rejection(auth.deleteApiKey(editor.id!, 'no-such-key'))).code).toBe('not_found')
-    expect(await auth.apiKeyActor(ownerKey)).toEqual({ actor: owner, permissions: { release: [] } })
+    expect(await auth.apiKeyActor(ownerKey)).toMatchObject({ actor: owner, permissions: { release: [] } })
 
     await auth.deleteApiKey(editor.id!, keys[0]!.id)
     expect(await auth.apiKeyActor(editorKey)).toBeNull()
@@ -181,9 +181,9 @@ describe('user management', () => {
     await connect(owner.id!, 'owner-client', 'Owner tool', 'https://owner.example/cb', '2026-10-09T10:00:00.000Z')
 
     expect(await auth.listAssistants(editor.id!)).toEqual([
-      { clientId: 'web-client', name: 'Claude', redirectUris: ['https://claude.ai/api/mcp/auth_callback'], connectedAt: '2026-10-05T10:00:00.000Z' },
-      { clientId: 'code-client', name: 'Claude Code', redirectUris: ['http://localhost:7777/callback'], connectedAt: '2026-10-01T10:00:00.000Z' },
-      { clientId: 'nameless-client', name: 'nameless-client', redirectUris: ['https://app.example/cb'], connectedAt: '2026-09-01T10:00:00.000Z' },
+      { clientId: 'web-client', name: 'Claude', redirectUris: ['https://claude.ai/api/mcp/auth_callback'], connectedAt: '2026-10-05T10:00:00.000Z', access: 'full' },
+      { clientId: 'code-client', name: 'Claude Code', redirectUris: ['http://localhost:7777/callback'], connectedAt: '2026-10-01T10:00:00.000Z', access: 'full' },
+      { clientId: 'nameless-client', name: 'nameless-client', redirectUris: ['https://app.example/cb'], connectedAt: '2026-09-01T10:00:00.000Z', access: 'full' },
     ])
   })
 })

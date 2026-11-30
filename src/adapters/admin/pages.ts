@@ -1,3 +1,4 @@
+import { ACCESS_CHOICES, type AccessLevel } from '../../core/auth/access.js'
 import { t, type MessageId } from '../../core/messages/index.js'
 import type { Actor } from '../../core/types.js'
 import { html, type SafeHtml } from '../../jsx/html.js'
@@ -115,17 +116,28 @@ export function consentPage(ctx: AdminContext, opts: {
   name: string
   scopes: string[]
   oauthQuery: string
+  /** The level chosen at first: the one the client already has, or everything for a client never allowed. */
+  level?: AccessLevel
 }): Promise<string> {
+  const chosen = opts.level ?? 'full'
   const { client } = opts
   const scopes = opts.scopes.length > 0 ? html`<p>${t('auth.consent.scopes')}</p><ul>${opts.scopes.map((s) => html`<li>${scopeText(s)}</li>`)}</ul>` : ''
   const hosts = html`<p>${t('auth.consent.hosts', { client, hosts: opts.hosts.join(', ') })}</p>${
     opts.hosts.length > 1 ? Alert({ kind: 'error', children: t('auth.consent.manyHosts', { client }) }) : ''
   }`
+  const levels = html`<fieldset class="flex flex-col gap-3"><legend class="mb-1.5 font-medium">${t('auth.consent.level', { client })}</legend>${ACCESS_CHOICES.map(
+    (level) =>
+      html`<div class="flex items-start gap-2"><input type="radio" class="radio mt-0.5" id="level-${level}" name="level" value="${level}" aria-describedby="level-${level}-hint"${
+        level === chosen ? html` checked` : ''
+      }><div class="flex flex-col"><label for="level-${level}" class="font-medium">${t(`access.${level}`)}</label><p class="text-sm" id="level-${level}-hint">${t(
+        `access.${level}.hint`,
+      )}</p></div></div>`,
+  )}</fieldset>`
   const body = html`<p>${t('auth.consent.intro', { client, name: opts.name })}</p>${scopes}<p><strong>${t('auth.consent.redirect', {
     host: opts.host,
-  })}</strong></p>${hosts}<form method="post" action="/admin/consent" class="flex gap-2"><input type="hidden" name="oauth_query" value="${opts.oauthQuery}"><button type="submit" name="accept" value="true" class="btn btn-primary">${t(
+  })}</strong></p>${hosts}<form method="post" action="/admin/consent" class="flex flex-col gap-4"><input type="hidden" name="oauth_query" value="${opts.oauthQuery}">${levels}<div class="flex gap-2"><button type="submit" name="accept" value="true" class="btn btn-primary">${t(
     'auth.consent.allow',
-  )}</button> <button type="submit" name="accept" value="false" class="btn">${t('auth.consent.deny')}</button></form>`
+  )}</button> <button type="submit" name="accept" value="false" class="btn">${t('auth.consent.deny')}</button></div></form>`
   return authPage(ctx, t('auth.consent.title', { client }), body)
 }
 

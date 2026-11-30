@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { Kysely } from 'kysely'
+import { isAccessLevel, type AccessLevel } from '../../core/auth/access.js'
 import { AUTH_BASE_PATH } from '../../core/auth/auth.js'
 import type { AuthService } from '../../core/auth/service.js'
 import type { Core } from '../../core/core.js'
@@ -316,7 +317,9 @@ export function registerAdminRoutes(app: FastifyInstance, opts: AdminRouteOption
       if (oauthQuery === undefined || host === undefined) return consentFailed(reply)
       const hosts = [...new Set(client.redirectUris.map(hostOf).filter((h) => h !== undefined))]
       const scopes = (params.get('scope') ?? '').split(' ').filter((s) => s !== '')
-      return page(reply, 200, await consentPage(opts, { client: client.name, host, hosts, name: actor.name, scopes, oauthQuery }))
+      // A client connecting again starts at the level it had, so clicking Allow never quietly raises a lowered one.
+      const level = (actor.id === null || clientId === null ? null : await service.assistantAccess(actor.id, clientId)) ?? 'full'
+      return page(reply, 200, await consentPage(opts, { client: client.name, host, hosts, name: actor.name, scopes, oauthQuery, level }))
     })
 
     child.post(CONSENT_PATH, async (request, reply) => {
@@ -324,11 +327,26 @@ export function registerAdminRoutes(app: FastifyInstance, opts: AdminRouteOption
       const form = formOf(request)
       const oauthQuery = oauthQueryOf(form.oauth_query)
       if (oauthQuery === undefined) return consentFailed(reply)
+      const accept = form.accept === 'true'
+      // An accepted consent needs a level; without one nothing reaches better-auth. A client with no level yet gets
+      // the chosen one before better-auth records the consent, so a consent never stands without a level (which would
+      // read as everything); a recorded level changes only once better-auth has accepted, before the redirect that
+      // hands the client its code.
+      let allowed: { userId: string; clientId: string; level: AccessLevel } | undefined
+      if (accept) {
+        const level = form.level
+        const clientId = new URLSearchParams(oauthQuery).get('client_id')
+        if (!isAccessLevel(level) || clientId === null) return consentFailed(reply)
+        const actor = await requestActor(request, service)
+        if (!actor || actor.id === null) return reply.redirect(`${LOGIN_PATH}?${oauthQuery}`, 302)
+        allowed = { userId: actor.id, clientId, level }
+        await service.seedAssistantAccess(actor.id, clientId, level)
+      }
       // better-auth checks the session and the query's signature, and records the consent.
       const res = await service.auth.handler(
         toWebRequest(request, baseUrl, {
           path: `${AUTH_BASE_PATH}/oauth2/consent`,
-          body: JSON.stringify({ accept: form.accept === 'true', oauth_query: oauthQuery }),
+          body: JSON.stringify({ accept, oauth_query: oauthQuery }),
           headers: { 'content-type': 'application/json', accept: 'application/json' },
         }),
       )
@@ -338,6 +356,14 @@ export function registerAdminRoutes(app: FastifyInstance, opts: AdminRouteOption
         return failed(reply)
       }
       if (!res.ok) return consentFailed(reply)
+      if (allowed) {
+        try {
+          await service.setAssistantAccess(allowed.userId, allowed.clientId, allowed.level)
+        } catch (e) {
+          if (e instanceof InlayError && e.code === 'not_found') return consentFailed(reply)
+          throw e
+        }
+      }
       copyCookies(reply, res)
       // The client's redirect URI, with a code or `error=access_denied`; better-auth built it from the signed query.
       const url = await redirectOf(res)

@@ -238,11 +238,126 @@ describe('admin users and account', () => {
       expect(rows).toHaveLength(1)
       expect(rows[0]).toContain('Claude')
       expect(rows[0]).toContain('claude.ai')
-      expect(section.querySelector('form, button[type=submit]')).toBeNull()
+      expect(section.querySelector('form[action$="/disconnect"]')).not.toBeNull()
 
       const ownView = parseHtml((await olivia.get('/admin/account')).body).querySelector('section[aria-labelledby="assistants-heading"]')!
       expect(ownView.querySelector('tbody')).toBeNull()
       expect(ownView.textContent).toContain('No assistants connected yet.')
+    })
+
+    const connect = async (userId: string, clientId: string, name = 'Claude') => {
+      const { adapter } = await service.auth.$context
+      const at = new Date('2026-10-05T10:00:00.000Z')
+      await adapter.create({
+        model: 'oauthClient',
+        data: { clientId, name, redirectUris: ['https://claude.ai/api/mcp/auth_callback'], createdAt: at, updatedAt: at },
+      })
+      await adapter.create({ model: 'oauthConsent', data: { clientId, userId, scopes: ['openid'], createdAt: at, updatedAt: at } })
+    }
+    const levelOf = async (userId: string, clientId: string) => (await service.listAssistants(userId)).find((a) => a.clientId === clientId)?.access
+    const keyLevel = async (userId: string, name: string) => (await service.listApiKeys(userId)).find((k) => k.name === name)
+
+    it("shows each assistant's level and changes it", async () => {
+      await connect(editor.id!, 'web-client')
+      const doc = parseHtml((await eddie.get('/admin/account')).body)
+      const form = doc.querySelector('form[action="/admin/account/assistants/web-client/access"]')!
+      expect(form).not.toBeNull()
+      const select = form.querySelector('select[name=level]')!
+      expect(select.querySelector('option[selected]')?.getAttribute('value')).toBe('full')
+      expect([...select.querySelectorAll('option')].map((o) => o.textContent.trim())).toEqual(['Everything', 'Drafts only', 'Read only'])
+      const label = select.getAttribute('aria-label') ?? doc.querySelector(`label[for="${select.getAttribute('id')}"]`)?.textContent
+      expect(label).toContain('What Claude may do')
+      expect(form.querySelector('button[type=submit]')?.textContent).toContain('Save')
+
+      const res = await eddie.post('/admin/account/assistants/web-client/access', { level: 'read' })
+      expect(res.statusCode).toBe(303)
+      expect(res.headers.location).toBe('/admin/account?notice=accessChanged')
+      expect(await levelOf(editor.id!, 'web-client')).toBe('read')
+      const notice = textOf((await eddie.get(res.headers.location as string)).body)
+      expect(notice).toContain('Access changed.')
+    })
+
+    it('disconnects one assistant', async () => {
+      await connect(editor.id!, 'one', 'Claude')
+      await connect(editor.id!, 'two', 'Other')
+      const res = await eddie.post('/admin/account/assistants/one/disconnect', {})
+      expect(res.statusCode).toBe(303)
+      expect(res.headers.location).toBe('/admin/account?notice=assistantDisconnected')
+      expect((await service.listAssistants(editor.id!)).map((a) => a.clientId)).toEqual(['two'])
+      const doc = parseHtml((await eddie.get('/admin/account')).body)
+      expect(doc.querySelector('form[action="/admin/account/assistants/one/disconnect"]')).toBeNull()
+      expect(doc.querySelector('form[action="/admin/account/assistants/two/disconnect"] button')?.getAttribute('aria-label')).toBe('Disconnect Other')
+      expect(textOf((await eddie.get(res.headers.location as string)).body)).toContain('The assistant is disconnected.')
+    })
+
+    it("can't disconnect or change someone else's assistant", async () => {
+      await connect(owner.id!, 'owners')
+      expect((await eddie.post('/admin/account/assistants/owners/disconnect', {})).statusCode).toBe(404)
+      expect((await eddie.post('/admin/account/assistants/owners/access', { level: 'read' })).statusCode).toBe(404)
+      expect(await levelOf(owner.id!, 'owners')).toBe('full')
+    })
+
+    it('refuses a made-up level', async () => {
+      await connect(editor.id!, 'web-client')
+      const [key] = (await service.listApiKeys(editor.id!)).filter((k) => k.access !== null)
+      for (const url of ['/admin/account/assistants/web-client/access', `/admin/account/keys/${key!.id}/access`]) {
+        expect((await eddie.post(url, { level: 'admin' })).statusCode, url).toBe(400)
+        expect((await eddie.post(url, {})).statusCode, url).toBe(400)
+      }
+      expect(await levelOf(editor.id!, 'web-client')).toBe('full')
+      expect((await service.listApiKeys(editor.id!)).find((k) => k.id === key!.id)?.access).toBe(key!.access)
+    })
+
+    it('refuses these posts from another origin', async () => {
+      await connect(editor.id!, 'web-client')
+      const [key] = await service.listApiKeys(editor.id!)
+      const evil = { origin: 'https://evil.example' }
+      for (const [url, form] of [
+        ['/admin/account/assistants/web-client/disconnect', {}],
+        ['/admin/account/assistants/web-client/access', { level: 'read' }],
+        [`/admin/account/keys/${key!.id}/access`, { level: 'read' }],
+        ['/admin/account/keys', { name: 'x', access: 'read' }],
+      ] as const) {
+        expect((await eddie.post(url, form, evil)).statusCode, url).toBe(403)
+      }
+      expect(await levelOf(editor.id!, 'web-client')).toBe('full')
+      expect(await keyLevel(editor.id!, 'x')).toBeUndefined()
+    })
+
+    it('makes a key at a chosen level and changes it later', async () => {
+      const form = parseHtml((await eddie.get('/admin/account')).body).querySelector('dialog#create-key form')!
+      const select = form.querySelector('select[name=access]')!
+      expect(select.querySelector('option[selected]')?.getAttribute('value')).toBe('full')
+      expect(form.textContent).toContain('What may it do?')
+
+      expect((await eddie.post('/admin/account/keys', { name: 'X', access: 'drafts' })).statusCode).toBe(200)
+      const made = await keyLevel(editor.id!, 'X')
+      expect(made?.access).toBe('drafts')
+      const res = await eddie.post(`/admin/account/keys/${made!.id}/access`, { level: 'read' })
+      expect(res.statusCode).toBe(303)
+      expect(res.headers.location).toBe('/admin/account?notice=accessChanged')
+      expect((await keyLevel(editor.id!, 'X'))?.access).toBe('read')
+      const row = parseHtml((await eddie.get('/admin/account')).body).querySelector(`form[action="/admin/account/keys/${made!.id}/access"]`)
+      expect(row?.querySelector('option[selected]')?.getAttribute('value')).toBe('read')
+    })
+
+    it('shows no level for a push key', async () => {
+      await olivia.post('/admin/account/keys', { name: 'deploy', push: 'on', access: 'read' })
+      const push = await keyLevel(owner.id!, 'deploy')
+      expect(push?.access).toBeNull()
+      const doc = parseHtml((await olivia.get('/admin/account')).body)
+      expect(doc.querySelector(`form[action="/admin/account/keys/${push!.id}/access"]`)).toBeNull()
+      expect(doc.querySelector('#api-keys')?.textContent).toContain('For pushing releases only')
+      const res = await olivia.post(`/admin/account/keys/${push!.id}/access`, { level: 'read' })
+      expect(res.statusCode).toBe(403)
+      expect((await keyLevel(owner.id!, 'deploy'))?.access).toBeNull()
+    })
+
+    it('keeps the level choice when the key name is missing', async () => {
+      const res = await eddie.post('/admin/account/keys', { name: ' ', access: 'read' })
+      expect(res.statusCode).toBe(400)
+      const select = parseHtml(res.body).querySelector('dialog#create-key select[name=access]')
+      expect(select?.querySelector('option[selected]')?.getAttribute('value')).toBe('read')
     })
 
     it('creates an API key, shown once, and revokes it', async () => {
@@ -279,12 +394,12 @@ describe('admin users and account', () => {
 
       const pushing = await olivia.post('/admin/account/keys', { name: 'deploy', push: 'on' })
       expect(pushing.statusCode).toBe(200)
-      expect(await service.apiKeyActor(keyOf(pushing.body))).toEqual({ actor: owner, permissions: { release: ['push'] } })
+      expect(await service.apiKeyActor(keyOf(pushing.body))).toMatchObject({ actor: owner, permissions: { release: ['push'] } })
       const plain = await olivia.post('/admin/account/keys', { name: 'laptop' })
-      expect(await service.apiKeyActor(keyOf(plain.body))).toEqual({ actor: owner, permissions: { release: [] } })
+      expect(await service.apiKeyActor(keyOf(plain.body))).toMatchObject({ actor: owner, permissions: { release: [] } })
       const editors = await eddie.post('/admin/account/keys', { name: 'ci', push: 'on' })
       expect(editors.statusCode).toBe(200)
-      expect(await service.apiKeyActor(keyOf(editors.body))).toEqual({ actor: editor, permissions: { release: [] } })
+      expect(await service.apiKeyActor(keyOf(editors.body))).toMatchObject({ actor: editor, permissions: { release: [] } })
     })
 
     it('keeps the push choice when the key name is missing', async () => {
@@ -308,6 +423,16 @@ describe('admin users and account', () => {
       const [ownerKey] = await service.listApiKeys(owner.id!)
       expect((await eddie.post(`/admin/account/keys/${ownerKey!.id}/delete`, {})).statusCode).toBe(404)
       expect(await service.listApiKeys(owner.id!)).toHaveLength(2)
+    })
+
+    it("can't change the level of someone else's key", async () => {
+      const before = await service.listApiKeys(owner.id!)
+      const [ownerKey] = before.filter((k) => k.access !== null)
+      expect(ownerKey?.access).toBe('full')
+      for (const key of before) {
+        expect((await eddie.post(`/admin/account/keys/${key.id}/access`, { level: 'read' })).statusCode, key.name).toBe(404)
+      }
+      expect(await service.listApiKeys(owner.id!)).toEqual(before)
     })
 
     it('asks for a key name', async () => {

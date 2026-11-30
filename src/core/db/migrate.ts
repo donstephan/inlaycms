@@ -9,6 +9,7 @@ import * as m0005 from './migrations/0005_site_lock.js';
 import * as m0006 from './migrations/0006_releases.js';
 import * as m0007 from './migrations/0007_published_at.js';
 import * as m0008 from './migrations/0008_integrations.js';
+import * as m0009 from './migrations/0009_assistant_access.js';
 
 const systemMigrations = {
   '0001_content': m0001,
@@ -19,6 +20,7 @@ const systemMigrations = {
   '0006_releases': m0006,
   '0007_published_at': m0007,
   '0008_integrations': m0008,
+  '0009_assistant_access': m0009,
 };
 
 function systemMigrator(db: Kysely<Database>): Migrator {

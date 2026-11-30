@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { renderSVG } from 'uqr'
+import { ACCESS_CHOICES, isAccessLevel, type AccessLevel } from '../../../core/auth/access.js'
 import { AUTH_BASE_PATH } from '../../../core/auth/auth.js'
 import { MIN_PASSWORD, type UserInfo, type UserRole } from '../../../core/auth/service.js'
 import { InlayError } from '../../../core/errors.js'
@@ -206,6 +207,32 @@ function QrCode({ uri }: { uri: string }) {
     </svg>
   )
 }
+
+/** A select of the three access levels, most first, with `current` chosen. */
+function LevelSelect(props: { id: string; name: string; current: AccessLevel; label?: string }) {
+  return (
+    <select id={props.id} name={props.name} class="select select-bordered select-sm" aria-label={props.label}>
+      {ACCESS_CHOICES.map((level) => (
+        <option value={level} selected={level === props.current}>
+          {t(`access.${level}`)}
+        </option>
+      ))}
+    </select>
+  )
+}
+
+/** A small form that sets what an assistant or key may do. */
+function AccessForm(props: { action: string; id: string; current: AccessLevel; label: string }) {
+  return (
+    <form method="post" action={props.action} class="flex items-center gap-2">
+      <LevelSelect id={props.id} name="level" current={props.current} label={props.label} />
+      <button type="submit" class="btn btn-sm">
+        {t('admin.account.accessSave')}
+      </button>
+    </form>
+  )
+}
+
 /** The owner's Users screens and everyone's own account page. */
 export function registerUsers(scope: FastifyInstance, ctx: AdminContext): void {
   const { service } = ctx
@@ -575,7 +602,7 @@ export function registerUsers(scope: FastifyInstance, ctx: AdminContext): void {
 
   interface AccountState {
     password?: Errors
-    keyName?: { value: string; push: boolean; errors: Errors }
+    keyName?: { value: string; push: boolean; access: AccessLevel; errors: Errors }
     /** `setup` holds the link being set up, shown until its code is confirmed; `errors` by field (`password`, `code`). */
     twoStep?: { setup?: AuthenticatorLink; errors?: Errors }
   }
@@ -755,6 +782,34 @@ export function registerUsers(scope: FastifyInstance, ctx: AdminContext): void {
                     label: t('admin.account.assistantConnected'),
                     cell: (assistant) => <Time iso={assistant.connectedAt} relative />,
                   },
+                  {
+                    key: 'access',
+                    label: t('admin.account.access'),
+                    cell: (assistant) => (
+                      <AccessForm
+                        action={`/admin/account/assistants/${encodeURIComponent(assistant.clientId)}/access`}
+                        id={`access-${assistant.clientId}`}
+                        current={assistant.access}
+                        label={t('admin.account.accessLabel', { name: assistant.name })}
+                      />
+                    ),
+                  },
+                  {
+                    key: 'disconnect',
+                    label: t('admin.account.disconnect'),
+                    hideLabel: true,
+                    cell: (assistant) => (
+                      <form method="post" action={`/admin/account/assistants/${encodeURIComponent(assistant.clientId)}/disconnect`}>
+                        <button
+                          type="submit"
+                          class="btn btn-error btn-outline btn-sm"
+                          aria-label={t('admin.account.disconnectLabel', { name: assistant.name })}
+                        >
+                          {t('admin.account.disconnect')}
+                        </button>
+                      </form>
+                    ),
+                  },
                 ]}
               />
               <p class="text-sm">{t('admin.account.assistantsNote')}</p>
@@ -797,6 +852,21 @@ export function registerUsers(scope: FastifyInstance, ctx: AdminContext): void {
                   cell: (key) => (key.lastUsedAt !== null ? <Time iso={key.lastUsedAt} relative /> : t('admin.account.keyNeverUsed')),
                 },
                 {
+                  key: 'access',
+                  label: t('admin.account.access'),
+                  cell: (key) =>
+                    key.access === null ? (
+                      t('admin.account.keyPush')
+                    ) : (
+                      <AccessForm
+                        action={`/admin/account/keys/${encodeURIComponent(key.id)}/access`}
+                        id={`key-access-${key.id}`}
+                        current={key.access}
+                        label={t('admin.account.accessLabel', { name: key.name })}
+                      />
+                    ),
+                },
+                {
                   key: 'revoke',
                   label: t('admin.account.revoke'),
                   hideLabel: true,
@@ -829,6 +899,12 @@ export function registerUsers(scope: FastifyInstance, ctx: AdminContext): void {
             errors={keyErrors.keyName}
             autocomplete="off"
           />
+          <div class="flex flex-col gap-1">
+            <label for="key-access" class="text-sm font-medium">
+              {t('admin.account.keyAccess')}
+            </label>
+            <LevelSelect id="key-access" name="access" current={state.keyName?.access ?? 'full'} />
+          </div>
           {actor.role === 'owner' && (
             <div class="flex flex-col gap-1">
               <div class="flex items-center gap-3">
@@ -954,12 +1030,13 @@ export function registerUsers(scope: FastifyInstance, ctx: AdminContext): void {
     const name = form.name ?? ''
     // Only owners see the choice; a `push` an editor sends anyway is ignored.
     const push = actor.role === 'owner' && form.push !== undefined
+    const access = isAccessLevel(form.access) ? form.access : 'full'
     let key: string
     try {
-      key = await service.createApiKey(actor.id, name, push ? { permissions: { release: ['push'] } } : {})
+      key = await service.createApiKey(actor.id, name, push ? { permissions: { release: ['push'] } } : { access })
     } catch (e) {
       if (!(e instanceof InlayError) || e.code !== 'validation') throw e
-      return accountPage(request, reply, 400, { keyName: { value: name, push, errors: errorsOf(e, ['keyName']) } })
+      return accountPage(request, reply, 400, { keyName: { value: name, push, access, errors: errorsOf(e, ['keyName']) } })
     }
     const body = (
       <div class="flex flex-col gap-4">
@@ -1001,5 +1078,42 @@ export function registerUsers(scope: FastifyInstance, ctx: AdminContext): void {
       return refused(e, reply, actor)
     }
     return reply.redirect('/admin/account?notice=keyRevoked', 303)
+  })
+
+  scope.post('/admin/account/keys/:id/access', async (request, reply) => {
+    const actor = adminActor(request)
+    if (actor.id === null) return forbidden(reply, ctx, actor)
+    const level = formOf(request).level
+    if (!isAccessLevel(level)) return accountPage(request, reply, 400)
+    try {
+      await service.setApiKeyAccess(actor.id, idOf(request), level)
+    } catch (e) {
+      return refused(e, reply, actor)
+    }
+    return reply.redirect('/admin/account?notice=accessChanged', 303)
+  })
+
+  scope.post('/admin/account/assistants/:id/access', async (request, reply) => {
+    const actor = adminActor(request)
+    if (actor.id === null) return forbidden(reply, ctx, actor)
+    const level = formOf(request).level
+    if (!isAccessLevel(level)) return accountPage(request, reply, 400)
+    try {
+      await service.setAssistantAccess(actor.id, idOf(request), level)
+    } catch (e) {
+      return refused(e, reply, actor)
+    }
+    return reply.redirect('/admin/account?notice=accessChanged', 303)
+  })
+
+  scope.post('/admin/account/assistants/:id/disconnect', async (request, reply) => {
+    const actor = adminActor(request)
+    if (actor.id === null) return forbidden(reply, ctx, actor)
+    try {
+      await service.disconnectAssistant(actor.id, idOf(request))
+    } catch (e) {
+      return refused(e, reply, actor)
+    }
+    return reply.redirect('/admin/account?notice=assistantDisconnected', 303)
   })
 }

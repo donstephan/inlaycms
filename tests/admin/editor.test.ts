@@ -210,6 +210,17 @@ describe('admin editor (web site)', () => {
     await expectUnchangedSaves(core, eddie, await allDocuments(core))
   })
 
+  it('names the assistant in the saved-by line, and reads as before without one', async () => {
+    const savedBy = async () => parseHtml((await eddie.get(editorUrl(home.id))).body).querySelector('#save-state')!.textContent.replace(/\s+/g, ' ')
+    const head = async () => (await core.getDocument(home.id))!.headRev
+    const patch = async (value: string, ctx: Ctx) =>
+      core.patchDraft(home.id, { baseRevisionId: await head(), ops: [{ path: ['slots', 'hero', 'data', 'headline'], value }] }, ctx)
+    await patch('One', viaMcp())
+    expect(await savedBy()).toContain(`by Eddie Editor (${t('source.mcp')})`)
+    await patch('Two', { ...viaMcp(), via: 'Claude' })
+    expect(await savedBy()).toContain(`by Eddie Editor (${t('source.mcp')}: Claude)`)
+  })
+
   it('saves an edit as a new draft by the signed-in user from the admin', async () => {
     const page = await eddie.get(editorUrl(home.id))
     const form = saveForm(page.body)

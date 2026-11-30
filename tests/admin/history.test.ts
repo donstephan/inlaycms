@@ -57,6 +57,23 @@ describe('admin history', () => {
     expect(rows.at(-1)!.querySelector('a')!.getAttribute('href')).toContain(`/history/${first.publishedRev}`)
   })
 
+  it('names the assistant that made a version, and reads as before without one', async () => {
+    const doc = (await core.getDocument(home.id))!
+    await core.patchDraft(
+      home.id,
+      { baseRevisionId: doc.headRev, ops: [{ path: ['slots', 'hero', 'data', 'headline'], value: 'Via' }] },
+      { ...owner, source: 'mcp', via: 'Claude' },
+    )
+    await headline('Plain', 'mcp')
+    const [plain, named] = [...parseHtml((await eddie.get(url(home.id))).body).querySelectorAll('tbody tr')].map((r) => r.textContent.replace(/\s+/g, ' '))
+    expect(plain).toContain(t('source.mcp'))
+    expect(plain).not.toContain('Claude')
+    expect(named).toContain(t('admin.history.howVia', { source: t('source.mcp'), via: 'Claude' }))
+    const viaRev = (await core.listRevisions(home.id)).find((r) => r.via === 'Claude')!
+    const detail = textOf((await eddie.get(url(home.id, `/${viaRev.id}`))).body)
+    expect(detail).toContain(`(${t('source.mcp')}: Claude)`)
+  })
+
   it('shows what changed in a version and since', async () => {
     const { hello } = await edited()
     const res = await eddie.get(url(home.id, `/${hello}`))

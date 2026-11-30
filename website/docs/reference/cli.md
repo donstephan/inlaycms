@@ -230,8 +230,8 @@ See [Connect your assistant](/docs/guides/assistant).
 ## create-token
 
 ```sh
-npx inlaycms create-token --email <email> --name <name> [--push] [--config <file>] [--db <file>]
-npx inlaycms create-token --email <email> --name <name> [--push] --data <dir>
+npx inlaycms create-token --email <email> --name <name> [--push | --access <level>] [--config <file>] [--db <file>]
+npx inlaycms create-token --email <email> --name <name> [--push | --access <level>] --data <dir>
 ```
 
 Makes an API key for a user and prints it, only this once, alone on standard output so a script can capture it. It works whether the server is running or not.
@@ -239,6 +239,7 @@ Makes an API key for a user and prints it, only this once, alone on standard out
 - `--email <email>`: the user the key belongs to. Required.
 - `--name <name>`: the key's name. Required.
 - `--push`: make a push token for `inlaycms push`, which may push releases and make them live. Owners only.
+- `--access <read|drafts|full>`: what an assistant using the key may do: `read` (read only), `drafts` (read and write drafts) or `full` (everything, publishing still asks for confirmation). Without it the key gets `full`. It can't be combined with `--push`, because a push token can't read or change content. Any other value, or both flags, prints the reason and exits 2.
 - `--config <file>`, `--db <file>`, `--data <dir>`: as for `backup`.
 
 See [Deploying](/docs/guides/releases#deploying).

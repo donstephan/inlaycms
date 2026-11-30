@@ -49,6 +49,24 @@ describe('admin dashboard and lists', () => {
     expect(doc.querySelector('form[action="/admin/publish"] button[data-publish-dialog]')?.textContent).toBe('Publish selected')
   })
 
+  it('names the assistant in the activity line, and reads as before without one', async () => {
+    const home = (await core.findSingleton('home'))!
+    await core.patchDraft(
+      home.id,
+      { baseRevisionId: home.headRev, ops: [{ path: ['slots', 'hero', 'data', 'headline'], value: 'Named' }] },
+      { ...editor, source: 'mcp', via: 'Claude' },
+    )
+    expect(textOf((await eddie.get('/admin')).body)).toContain('Eddie Editor changed Home using Claude')
+    const again = (await core.getDocument(home.id))!
+    await core.patchDraft(
+      home.id,
+      { baseRevisionId: again.headRev, ops: [{ path: ['slots', 'hero', 'data', 'headline'], value: 'Unnamed' }] },
+      { ...editor, source: 'mcp' },
+    )
+    const text = textOf((await eddie.get('/admin')).body)
+    expect(text).toContain('Eddie Editor changed Home using the assistant')
+  })
+
   it('links Upload media to the upload sheet', async () => {
     const doc = parseHtml((await eddie.get('/admin')).body)
     const link = [...doc.querySelectorAll('a')].find((a) => a.textContent.trim() === 'Upload media')

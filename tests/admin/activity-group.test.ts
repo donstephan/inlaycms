@@ -13,6 +13,7 @@ const edit = (at: string, id: string, authorName = 'Eddie Editor', source: Revis
   document: doc(id),
   revisionId: 1,
   count: 1,
+  via: null,
 })
 
 /** `count` items, newest first, `gapMs` apart, ending at `end`. */
@@ -52,10 +53,20 @@ describe('groupActivity', () => {
   it('does not merge across publishes', () => {
     const items: Activity[] = [
       edit('2026-11-02T09:30:00.000Z', 'a'),
-      { kind: 'publish', at: '2026-11-02T09:29:00.000Z', authorName: 'Eddie Editor', source: 'admin', documents: [doc('a')] },
+      { kind: 'publish', at: '2026-11-02T09:29:00.000Z', authorName: 'Eddie Editor', source: 'admin', documents: [doc('a')], via: null },
       edit('2026-11-02T09:28:00.000Z', 'b'),
     ]
     expect(groupActivity(items, now)[0]!.lines.map((l) => l.kind)).toEqual(['edit', 'publish', 'edit'])
+  })
+
+  it('keeps the merged line\'s via, and does not merge edits made through different assistants', () => {
+    const via = (name: string | null, at: string, id: string): Activity => ({ ...(edit(at, id, 'Eddie Editor', 'mcp') as Extract<Activity, { kind: 'edit' }>), via: name })
+    const same = groupActivity([via('Claude', '2026-11-02T09:02:00.000Z', 'a'), via('Claude', '2026-11-02T09:01:00.000Z', 'b')], now)[0]!.lines
+    expect(same).toHaveLength(1)
+    expect(same[0]).toMatchObject({ kind: 'edits', via: 'Claude' })
+    const differ = groupActivity([via('Claude', '2026-11-02T09:02:00.000Z', 'a'), via('Cursor', '2026-11-02T09:01:00.000Z', 'b')], now)[0]!.lines
+    expect(differ).toHaveLength(2)
+    expect(groupActivity([via('Claude', '2026-11-02T09:02:00.000Z', 'a'), via(null, '2026-11-02T09:01:00.000Z', 'b')], now)[0]!.lines).toHaveLength(2)
   })
 
   it('labels days Today, Yesterday, then by date', () => {

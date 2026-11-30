@@ -20,3 +20,20 @@ To change wording that appears in many places, such as a product name or a butto
 
 The manual check against Claude clients is in `docs/mcp-acceptance.md`.
 
+## What an assistant may do
+
+Each assistant, and each API key, has an access level. You choose it on the consent page when you allow an assistant ("How much may the assistant do?"), and for a key when you create it under Account. You can change it later under Account, in Assistants and API keys, and it applies to the assistant's next request: it doesn't need to connect again.
+
+- **Read only**: read the site, including drafts, and nothing else. `describe_site`, `describe_type`, `get_document`, `search_entries`, `find_text`, `list_gaps`, `list_revisions`, `diff_revisions`, `list_media`, `list_redirects`, `list_pending_changes` and `get_preview_link`.
+- **Drafts only**: everything in Read only, and write drafts. It adds `update_document`, `create_entry`, `create_translation`, `restore_revision`, `upload_media_from_url` and `request_media_upload`. No page visitors see changes until you publish it yourself. One thing is public at once: a file it uploads can be opened at its own address straight away, though no page shows it until a page that uses it is published.
+- **Everything**: everything in Drafts only, and delete, change redirects, and publish once you confirm. It adds `publish`, `unpublish`, `delete_entry`, `delete_media`, `set_media_alt`, `create_redirect` and `delete_redirect`.
+
+A tool the level doesn't allow isn't offered to the assistant at all. Publishing asks you to confirm at every level that can publish. Assistants connected and keys made before access levels existed keep Everything. A key made with `inlaycms create-token` is Everything unless you pass `--access`; see [create-token](/docs/reference/cli#create-token). A push token can't read or change content, so it has no level.
+
+## Disconnecting an assistant
+
+Under Account, Assistants lists the assistants you have allowed. Choose Disconnect to end one's access straight away. It can ask to connect again, and you will see the consent page again. Revoke an API key in the same screen to stop it.
+
+## Which assistant made a change
+
+A version an assistant or an API key saves, and a publish or unpublish it makes, is recorded with its name. Other changes it makes (deleting an entry, uploading or deleting media, changing alt text, adding or removing redirects) don't carry its name. History shows the name in the How column, the editor says it beside who saved the draft, the dashboard's recent activity says "using" the assistant, and `list_revisions` returns it as `via`. A publish you confirm yourself on the confirmation page the assistant links to is recorded as your own action, not the assistant's.

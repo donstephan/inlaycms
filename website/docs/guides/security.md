@@ -74,6 +74,12 @@ If someone loses their phone, run `inlaycms reset-two-factor --email <email>` on
 
 The keys are encrypted with `INLAY_SECRET`. If the secret changes, no code is accepted any more, so run `reset-two-factor` for each person who had it on.
 
+## Assistant access
+
+An assistant, or an API key an assistant uses, has an access level: Read only, Drafts only or Everything. The level limits what an assistant that is hijacked, or misled by text on a page it reads, can do. With Drafts only it can write drafts and still can't change any page visitors see, since the owner has to publish. It can upload files, though, and an uploaded file is public at its own address at once, even while no page shows it. With Read only it can't change anything. Publishing, unpublishing and deleting need Everything, and publishing and unpublishing still ask you to confirm at every level that has them.
+
+Pick the lowest level that does the job. Connections and keys that existed before levels keep Everything, so lower them under Account. A change of level applies to the assistant's next request, and Disconnect ends an assistant's access at once. Each version an assistant saves, and each publish or unpublish it makes, is recorded with its name or the key's, so you can tell them apart in History. Deleting, media, alt text and redirects don't carry the name. The levels and their tools are in [Connect your assistant](/docs/guides/assistant#what-an-assistant-may-do).
+
 ## Consent and third-party scripts
 
 A third-party script (a tag manager, analytics, a chat widget) is an integration: the site's developer ships it in the release and the site's owner switches it on in the admin. An owner or an editor can never paste a script into a page, so Inlay knows every script the site uses. That is what lets public pages carry the strict policy in [Security headers](#security-headers).

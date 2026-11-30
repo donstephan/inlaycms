@@ -7,6 +7,7 @@ import type { Database } from '../db/schema.js'
 import { InlayError } from '../errors.js'
 import { t, type MessageId } from '../messages/index.js'
 import type { Actor, ContentIssue, IssueCode } from '../types.js'
+import { storedAccess, viaName, type AccessLevel } from './access.js'
 import { assertCan } from './roles.js'
 import { AUTH_BASE_PATH, createAuth, MCP_PATH, type AuthOptions, type InlayAuth } from './auth.js'
 
@@ -36,6 +37,8 @@ export interface ApiKeyInfo {
   start: string | null
   createdAt: string
   lastUsedAt: string | null
+  /** What the key may do through MCP; `null` for a push key, which has no access to content. */
+  access: AccessLevel | null
 }
 
 /** The caller of a request made with an API key, and what the key was made to allow beyond its user's role. */
@@ -43,11 +46,17 @@ export interface ApiKeyAuth {
   actor: Actor
   /** `release` holds `'push'` for a push key (see `canPush`); empty otherwise. */
   permissions: { release: string[] }
+  /** What the key may do through MCP; a key from before levels has everything, a push key reads as `read`. */
+  access: AccessLevel
+  /** The key's name (see `viaName`), recorded as the one who made a change. */
+  via: string
 }
 
 export interface ApiKeyOptions {
   /** `release: ['push']` makes a push key; only an owner may have one. */
   permissions?: { release?: ['push'] }
+  /** What the key may do through MCP; everything when left out. A push key ignores it. */
+  access?: AccessLevel
 }
 
 /** An assistant (OAuth client) a user has allowed on the consent page. */
@@ -58,6 +67,7 @@ export interface AssistantInfo {
   redirectUris: string[]
   /** When the user first allowed it. */
   connectedAt: string
+  access: AccessLevel
 }
 
 export interface BearerAuth {
@@ -67,6 +77,10 @@ export interface BearerAuth {
   scopes: string[]
   /** The token's `exp`, in seconds since the epoch (as MCP's `AuthInfo.expiresAt`). */
   expiresAt: number
+  /** What the user lets this assistant do, read at every request. */
+  access: AccessLevel
+  /** The client's registered name (see `viaName`), or its client id when it has none. */
+  via: string
 }
 
 /**
@@ -131,8 +145,24 @@ export interface AuthService {
   listApiKeys(userId: string): Promise<ApiKeyInfo[]>
   /** not_found unless `keyId` is one of the user's own keys. */
   deleteApiKey(userId: string, keyId: string): Promise<void>
+  /** Sets what one of the user's own keys may do through MCP. not_found `error.apiKeyNotFound` for anyone else's key; forbidden `error.forbidden` for a push key. */
+  setApiKeyAccess(userId: string, keyId: string, level: AccessLevel): Promise<void>
   /** The assistants the user has allowed, newest first. These are approvals, not live tokens. */
   listAssistants(userId: string): Promise<AssistantInfo[]>
+  /**
+   * The level recorded for an assistant, whether or not the user still allows it (a disconnect keeps it), so the
+   * consent page offers it again; `null` when none was ever recorded.
+   */
+  assistantAccess(userId: string, clientId: string): Promise<AccessLevel | null>
+  /**
+   * Records `level` for an assistant only when nothing is recorded for it yet, never changing a recorded one. The
+   * consent POST calls it before better-auth records the consent, so a consent never stands without a level.
+   */
+  seedAssistantAccess(userId: string, clientId: string, level: AccessLevel): Promise<void>
+  /** Sets what an assistant the user has allowed may do. not_found `error.assistantNotFound` unless the user has allowed that client. */
+  setAssistantAccess(userId: string, clientId: string, level: AccessLevel): Promise<void>
+  /** Ends one assistant's access for one user: its consent, refresh tokens and access tokens. not_found `error.assistantNotFound` as above. */
+  disconnectAssistant(userId: string, clientId: string): Promise<void>
 }
 
 /** The shortest time between two re-reads of the signing keys for an unknown `kid`. */
@@ -183,6 +213,10 @@ const iso = (value: unknown): string => (value instanceof Date ? value.toISOStri
 const manage = (actor: Actor) => assertCan({ actor, source: 'admin' }, 'users.manage')
 
 const userNotFound = () => new InlayError('not_found', 'error.userNotFound')
+
+/** Whether a key's permissions make it a push key: `release` includes `'push'`. */
+export const isPushKey = (permissions: { release?: readonly unknown[] | undefined } | null | undefined): boolean =>
+  permissions?.release?.includes('push') === true
 
 export function createAuthService(opts: AuthOptions): AuthService {
   const { db } = opts
@@ -330,7 +364,40 @@ export function createAuthService(opts: AuthOptions): AuthService {
     return user
   }
 
-  type ApiKeyRow = { id: string; name: string | null; start: string | null; referenceId: string; createdAt: Date; lastRequest: Date | null }
+  type ApiKeyRow = { id: string; name: string | null; start: string | null; referenceId: string; createdAt: Date; lastRequest: Date | null; permissions: unknown }
+
+  /** Whether the user allows `clientId`: a consent row is what "connected" means, for tokens and for the account screen. */
+  async function allowed(userId: string, clientId: string): Promise<boolean> {
+    const { adapter } = await auth.$context
+    const consent = await adapter.findOne<{ id: string }>({
+      model: 'oauthConsent',
+      where: [
+        { field: 'userId', value: userId },
+        { field: 'clientId', value: clientId },
+      ],
+    })
+    return consent !== null
+  }
+
+  /** not_found `error.assistantNotFound` unless the user has allowed `clientId` on the consent page. */
+  async function assertAllowed(userId: string, clientId: string): Promise<void> {
+    if (!(await allowed(userId, clientId))) throw new InlayError('not_found', 'error.assistantNotFound')
+  }
+
+  /** A key's stored permissions (a JSON string or an object), read defensively. */
+  function permissionsOf(raw: unknown): { release?: unknown[]; mcp?: unknown[] } {
+    let value = raw
+    if (typeof value === 'string') {
+      try {
+        value = JSON.parse(value)
+      } catch {
+        return {}
+      }
+    }
+    if (typeof value !== 'object' || value === null) return {}
+    const { release, mcp } = value as Record<string, unknown>
+    return { ...(Array.isArray(release) && { release }), ...(Array.isArray(mcp) && { mcp }) }
+  }
 
   async function findApiKeys(userId: string): Promise<ApiKeyRow[]> {
     const { adapter } = await auth.$context
@@ -409,10 +476,28 @@ export function createAuthService(opts: AuthOptions): AuthService {
       }
       const cutoff = await db.selectFrom('token_cutoffs').select('before').where('user_id', '=', claims.sub).executeTakeFirst()
       if (cutoff && claims.iat <= cutoff.before) return null
+      const row = await db
+        .selectFrom('assistant_access')
+        .select(['level', 'tokens_before'])
+        .where('user_id', '=', claims.sub)
+        .where('client_id', '=', claims.azp)
+        .executeTakeFirst()
+      if (row && row.tokens_before !== null && claims.iat <= row.tokens_before) return null
+      // Without a consent the assistant isn't connected, however its token came about: a code allowed before a
+      // disconnect and exchanged after it, or a consent removed through better-auth's own endpoint.
+      if (!(await allowed(claims.sub, claims.azp))) return null
       const actor = await actorForUser(claims.sub)
       if (!actor) return null
+      const client = await db.selectFrom('oauthClient').select('name').where('clientId', '=', claims.azp).executeTakeFirst()
       const scopes = typeof claims.scope === 'string' ? claims.scope.split(' ').filter((s) => s !== '') : []
-      return { actor, clientId: claims.azp, scopes, expiresAt: claims.exp }
+      return {
+        actor,
+        clientId: claims.azp,
+        scopes,
+        expiresAt: claims.exp,
+        access: storedAccess(row?.level),
+        via: viaName(client?.name, claims.azp),
+      }
     },
 
     async apiKeyActor(key) {
@@ -427,17 +512,24 @@ export function createAuthService(opts: AuthOptions): AuthService {
       if (!result.valid || !result.key) return null
       const actor = await actorForUser(result.key.referenceId)
       if (!actor) return null
-      const release: unknown = result.key.permissions?.release
-      return { actor, permissions: { release: Array.isArray(release) ? release.filter((p): p is string => typeof p === 'string') : [] } }
+      const permissions = permissionsOf(result.key.permissions)
+      return {
+        actor,
+        permissions: { release: (permissions.release ?? []).filter((p): p is string => typeof p === 'string') },
+        // A push key has no access to content; `/mcp` refuses it before reading this, and anything else fails closed.
+        access: isPushKey(permissions) ? 'read' : storedAccess(permissions.mcp?.[0]),
+        via: viaName(result.key.name, result.key.id),
+      }
     },
 
     async createApiKey(userId, name, opts = {}) {
       const trimmed = name.trim()
       if (trimmed === '') throw invalid([userIssue('keyName', 'required', 'issue.required')])
       if (trimmed.length > MAX_KEY_NAME) throw invalid([userIssue('keyName', 'too_long', 'issue.tooLong', { max: MAX_KEY_NAME })])
-      const push = opts.permissions?.release?.includes('push') === true
+      const push = isPushKey(opts.permissions)
       if (push && (await actorForUser(userId))?.role !== 'owner') throw new InlayError('forbidden', 'error.forbidden')
-      const body = { userId, name: trimmed, ...(push && { permissions: { release: ['push'] } }) }
+      const permissions: Record<string, string[]> = push ? { release: ['push'] } : { mcp: [opts.access ?? 'full'] }
+      const body = { userId, name: trimmed, permissions }
       return (await auth.api.createApiKey({ body })).key
     },
 
@@ -502,6 +594,7 @@ export function createAuthService(opts: AuthOptions): AuthService {
         // Also deletes the user's accounts; OAuth tokens and consents cascade. Revisions keep the author's name.
         await internalAdapter.deleteUser(userId)
         await db.deleteFrom('token_cutoffs').where('user_id', '=', userId).execute()
+        await db.deleteFrom('assistant_access').where('user_id', '=', userId).execute()
       })
     },
 
@@ -542,13 +635,17 @@ export function createAuthService(opts: AuthOptions): AuthService {
     async listApiKeys(userId) {
       const rows = await findApiKeys(userId)
       return rows
-        .map((row) => ({
-          id: row.id,
-          name: row.name ?? '',
-          start: row.start,
-          createdAt: iso(row.createdAt),
-          lastUsedAt: row.lastRequest ? iso(row.lastRequest) : null,
-        }))
+        .map((row) => {
+          const permissions = permissionsOf(row.permissions)
+          return {
+            id: row.id,
+            name: row.name ?? '',
+            start: row.start,
+            createdAt: iso(row.createdAt),
+            lastUsedAt: row.lastRequest ? iso(row.lastRequest) : null,
+            access: isPushKey(permissions) ? null : storedAccess(permissions.mcp?.[0]),
+          }
+        })
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     },
 
@@ -557,6 +654,19 @@ export function createAuthService(opts: AuthOptions): AuthService {
       const key = await adapter.findOne<ApiKeyRow>({ model: 'apikey', where: [{ field: 'id', value: keyId }] })
       if (!key || key.referenceId !== userId) throw new InlayError('not_found', 'error.apiKeyNotFound')
       await adapter.delete({ model: 'apikey', where: [{ field: 'id', value: keyId }] })
+    },
+
+    async setApiKeyAccess(userId, keyId, level) {
+      const { adapter } = await auth.$context
+      const key = await adapter.findOne<ApiKeyRow>({ model: 'apikey', where: [{ field: 'id', value: keyId }] })
+      if (!key || key.referenceId !== userId) throw new InlayError('not_found', 'error.apiKeyNotFound')
+      const permissions = permissionsOf(key.permissions)
+      if (isPushKey(permissions)) throw new InlayError('forbidden', 'error.forbidden')
+      await adapter.update({
+        model: 'apikey',
+        where: [{ field: 'id', value: keyId }],
+        update: { permissions: JSON.stringify({ ...permissions, mcp: [level] }) },
+      })
     },
 
     async listAssistants(userId) {
@@ -573,6 +683,8 @@ export function createAuthService(opts: AuthOptions): AuthService {
         limit: ALL,
       })
       const byId = new Map(clients.map((c) => [c.clientId, c]))
+      const levels = await db.selectFrom('assistant_access').select(['client_id', 'level']).where('user_id', '=', userId).execute()
+      const levelOf = new Map(levels.map((row) => [row.client_id, row.level]))
       return consents
         .map((consent) => {
           const client = byId.get(consent.clientId)
@@ -581,9 +693,58 @@ export function createAuthService(opts: AuthOptions): AuthService {
             name: client?.name ?? consent.clientId,
             redirectUris: client?.redirectUris ?? [],
             connectedAt: iso(consent.createdAt),
+            access: storedAccess(levelOf.get(consent.clientId)),
           }
         })
         .sort((a, b) => b.connectedAt.localeCompare(a.connectedAt))
+    },
+
+    async assistantAccess(userId, clientId) {
+      const row = await db
+        .selectFrom('assistant_access')
+        .select('level')
+        .where('user_id', '=', userId)
+        .where('client_id', '=', clientId)
+        .executeTakeFirst()
+      return row ? storedAccess(row.level) : null
+    },
+
+    async seedAssistantAccess(userId, clientId, level) {
+      await db
+        .insertInto('assistant_access')
+        .values({ user_id: userId, client_id: clientId, level })
+        .onConflict((oc) => oc.columns(['user_id', 'client_id']).doNothing())
+        .execute()
+    },
+
+    async setAssistantAccess(userId, clientId, level) {
+      await assertAllowed(userId, clientId)
+      await db
+        .insertInto('assistant_access')
+        .values({ user_id: userId, client_id: clientId, level })
+        .onConflict((oc) => oc.columns(['user_id', 'client_id']).doUpdateSet({ level }))
+        .execute()
+    },
+
+    async disconnectAssistant(userId, clientId) {
+      await assertAllowed(userId, clientId)
+      // Access tokens are JWTs checked without the database, so the ones already handed out end through the cutoff.
+      // It comes first: until the consent goes, a retry still finds the assistant and can finish the rest.
+      const before = Math.floor(Date.now() / 1000)
+      await db
+        .insertInto('assistant_access')
+        .values({ user_id: userId, client_id: clientId, tokens_before: before })
+        .onConflict((oc) => oc.columns(['user_id', 'client_id']).doUpdateSet({ tokens_before: before }))
+        .execute()
+      const { adapter } = await auth.$context
+      const pair = [
+        { field: 'userId', value: userId },
+        { field: 'clientId', value: clientId },
+      ]
+      // Once the consent is gone no token of this assistant's is accepted, so the tokens left behind are only tidied.
+      await adapter.deleteMany({ model: 'oauthConsent', where: pair })
+      await adapter.deleteMany({ model: 'oauthRefreshToken', where: pair })
+      await adapter.deleteMany({ model: 'oauthAccessToken', where: pair })
     },
   }
 }

@@ -8,6 +8,7 @@ import { dirname, join, resolve } from 'node:path'
 import { parseArgs, promisify } from 'node:util'
 import { sql, type Kysely } from 'kysely'
 import { bootInlay, isFresh } from '../../core/boot.js'
+import { isAccessLevel, type AccessLevel } from '../../core/auth/access.js'
 import { systemCtx } from '../../core/auth/roles.js'
 import { createBackup } from '../../core/backup/backup.js'
 import { databaseInUse, restoreBackup } from '../../core/backup/restore.js'
@@ -553,7 +554,7 @@ async function releasesOnHost(
  * so a script can capture it, with what it is on standard error. With `push`, a push token, which only an owner
  * may have. Only inserts the key, so it works with the server running or stopped.
  */
-async function createToken(io: CliIo, target: Target, flags: { email: string; name: string; push: boolean }): Promise<number> {
+async function createToken(io: CliIo, target: Target, flags: { email: string; name: string; push: boolean; access?: AccessLevel }): Promise<number> {
   const { db, auth } = await bootInlay({
     site: target.site,
     db: target.db,
@@ -572,7 +573,7 @@ async function createToken(io: CliIo, target: Target, flags: { email: string; na
       io.err(t('cli.tokenNotOwner', { email: flags.email }))
       return 1
     }
-    const key = await auth.createApiKey(user.id, flags.name, flags.push ? { permissions: { release: ['push'] } } : {})
+    const key = await auth.createApiKey(user.id, flags.name, flags.push ? { permissions: { release: ['push'] } } : flags.access !== undefined ? { access: flags.access } : {})
     io.out(key)
     io.err(t(flags.push ? 'cli.pushTokenCreated' : 'cli.tokenCreated', { name: flags.name.trim(), email: flags.email }))
     return 0
@@ -731,9 +732,20 @@ async function restore(
   return 0
 }
 
+/** The `create-token` flags from the parsed values; `--access` has already been checked. */
+function tokenFlags(values: Values): { email: string; name: string; push: boolean; access?: AccessLevel } {
+  return {
+    email: values.email ?? '',
+    name: values.name ?? '',
+    push: values.push === true,
+    ...(values.access !== undefined && isAccessLevel(values.access) && { access: values.access }),
+  }
+}
+
 type Values = {
   json?: boolean | undefined
   push?: boolean | undefined
+  access?: string | undefined
   email?: string | undefined
   name?: string | undefined
   out?: string | undefined
@@ -769,7 +781,7 @@ async function onHost(io: CliIo, command: string, dir: string, values: Values, a
     }
     if (command === 'create-token') {
       if (!existsSync(paths.db)) throw new InlayError('not_found', 'error.noDatabase', { path: paths.db })
-      return await createToken(io, target, { email: values.email ?? '', name: values.name ?? '', push: values.push === true })
+      return await createToken(io, target, tokenFlags(values))
     }
     if (command === 'reset-password' || command === 'reset-two-factor') {
       if (!existsSync(paths.db)) throw new InlayError('not_found', 'error.noDatabase', { path: paths.db })
@@ -810,6 +822,7 @@ export async function runCli(argv: string[], io: CliIo): Promise<number> {
         file: { type: 'string' },
         activate: { type: 'boolean' },
         push: { type: 'boolean' },
+        access: { type: 'string' },
         insecure: { type: 'boolean' },
       },
     })
@@ -863,6 +876,7 @@ export async function runCli(argv: string[], io: CliIo): Promise<number> {
     !only(values.file, 'push') ||
     !only(values.activate, 'push') ||
     !only(values.push, 'create-token') ||
+    !only(values.access, 'create-token') ||
     (values.config !== undefined && (command === 'activate' || command === 'releases')) ||
     (values.file !== undefined && (values.key !== undefined || values.config !== undefined || values['no-typecheck'] !== undefined)) ||
     (values.data !== undefined && (values.config !== undefined || values.db !== undefined)) ||
@@ -872,6 +886,16 @@ export async function runCli(argv: string[], io: CliIo): Promise<number> {
   }
   if ((command === 'create-owner' || command === 'create-token') && (!values.email || !values.name)) return usage(io)
   if ((command === 'reset-password' || command === 'reset-two-factor') && !values.email) return usage(io)
+  if (command === 'create-token' && values.access !== undefined) {
+    if (values.push) {
+      io.err(t('cli.tokenPushAccess'))
+      return 2
+    }
+    if (!isAccessLevel(values.access)) {
+      io.err(t('cli.tokenBadAccess'))
+      return 2
+    }
+  }
   if ((command === 'pack' || command === 'activate' || command === 'push') && values.name !== undefined && values.name.trim() === '') {
     io.err(t('cli.packName'))
     return 2
@@ -1017,7 +1041,7 @@ export async function runCli(argv: string[], io: CliIo): Promise<number> {
     if (command === 'create-owner') return await createOwner(io, target, values.email ?? '', values.name ?? '')
     if (command === 'create-token') {
       if (!existsSync(dbPath)) throw new InlayError('not_found', 'error.noDatabase', { path: dbPath })
-      return await createToken(io, target, { email: values.email ?? '', name: values.name ?? '', push: values.push === true })
+      return await createToken(io, target, tokenFlags(values))
     }
     if (command === 'reset-password' || command === 'reset-two-factor') {
       if (!existsSync(dbPath)) throw new InlayError('not_found', 'error.noDatabase', { path: dbPath })

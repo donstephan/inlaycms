@@ -2,6 +2,7 @@ import { Client, StreamableHTTPClientTransport, type ElicitRequest, type ElicitR
 import type { AuthInfo } from '../../src/adapters/mcp/route.js'
 import { createNonceStore } from '../../src/adapters/mcp/request-state.js'
 import { createInlayMcpHandler, type FetchFile, type McpDeps } from '../../src/adapters/mcp/server.js'
+import type { AccessLevel } from '../../src/core/auth/access.js'
 import type { Core } from '../../src/core/core.js'
 import type { Actor } from '../../src/core/types.js'
 
@@ -20,6 +21,10 @@ export interface McpClientOptions {
   elicitation?: 'accept' | 'decline' | 'cancel' | 'none' | ElicitHandler
   /** Defaults to one that throws. */
   fetchFile?: FetchFile
+  /** The access level of the caller; `full` by default. */
+  access?: AccessLevel
+  /** The assistant's display name, recorded on its changes. */
+  via?: string
   now?: () => Date
   uploads?: { maxBytes: number }
   /** The release the site runs, as `describe_site` reports it. */
@@ -83,7 +88,7 @@ export async function mcpClient(opts: McpClientOptions): Promise<McpTestClient> 
     ...(opts.release !== undefined && { release: opts.release }),
   }
   const handler = createInlayMcpHandler(deps)
-  const authInfo: AuthInfo = { token: 'test-token', clientId: 'test-client', scopes: [], extra: { actor: opts.actor } }
+  const authInfo: AuthInfo = { token: 'test-token', clientId: 'test-client', scopes: [], extra: { actor: opts.actor, access: opts.access ?? 'full', ...(opts.via !== undefined && { via: opts.via }) } }
   const sent: McpTestClient['sent'] = []
   const fetch = (url: string, init?: RequestInit) => handler.fetch(new Request(url, init), { authInfo })
   const transport = new StreamableHTTPClientTransport(new URL(`${MCP_BASE_URL}/mcp`), {

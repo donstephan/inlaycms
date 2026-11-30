@@ -129,7 +129,9 @@ function HeaderActions({ doc, conflictHead, pane }: { doc: DocumentView; conflic
     <div class="ml-auto flex flex-wrap items-center gap-2">
       <span id="save-state" data-text-unsaved={t('admin.editor.unsavedShort')} class="hidden text-xs text-base-content/70 md:inline">
         {t('admin.editor.lastSaved')} <Time iso={doc.revision.createdAt} />{' '}
-        {t('admin.editor.savedBy', { name: doc.revision.authorName, source: sourceLabel(doc.revision.source) })}
+        {doc.revision.via === null
+          ? t('admin.editor.savedBy', { name: doc.revision.authorName, source: sourceLabel(doc.revision.source) })
+          : t('admin.editor.savedByVia', { name: doc.revision.authorName, source: sourceLabel(doc.revision.source), via: doc.revision.via })}
       </span>
       {pane && (
         <div role="group" aria-label={t('admin.preview.views')} class="join lg:hidden">

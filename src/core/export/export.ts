@@ -166,6 +166,7 @@ async function readContent(db: Kysely<Database>): Promise<ContentRecord[]> {
       message: r.message,
       createdAt: r.created_at,
       releaseId: r.release_id,
+      via: r.via,
     })),
     ...events.map((e): PublishEventRecord => ({
       record: 'publishEvent',
@@ -176,6 +177,7 @@ async function readContent(db: Kysely<Database>): Promise<ContentRecord[]> {
       source: e.source as RevisionSource,
       message: e.message,
       items: JSON.parse(e.items) as PublishEventRecord['items'],
+      via: e.via,
     })),
   ]
 }

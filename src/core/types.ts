@@ -100,6 +100,8 @@ export interface Ctx {
   source: RevisionSource
   /** The release whose migration functions are writing; recorded on their revisions. */
   releaseId?: string
+  /** The assistant or API key a change came through, shown beside the person. */
+  via?: string
 }
 
 /** What every core module function takes first. `db` may be a transaction. */
@@ -155,12 +157,13 @@ export interface RevisionMeta {
   authorName: string
   source: RevisionSource
   message: string | null
+  via: string | null
 }
 
 /** One thing that happened lately, for the dashboard. */
 export type Activity =
-  | { kind: 'edit'; at: string; authorName: string; source: RevisionSource; document: DocumentSummary; revisionId: number; count: number }
-  | { kind: 'publish' | 'unpublish'; at: string; authorName: string; source: RevisionSource; documents: DocumentSummary[] }
+  | { kind: 'edit'; at: string; authorName: string; source: RevisionSource; document: DocumentSummary; revisionId: number; count: number; via: string | null }
+  | { kind: 'publish' | 'unpublish'; at: string; authorName: string; source: RevisionSource; documents: DocumentSummary[]; via: string | null }
 
 export interface DocumentView extends DocumentSummary {
   state: 'head' | 'published'

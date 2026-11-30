@@ -37,7 +37,7 @@ function publishedItems(json: string): Array<{ documentId: string; action: 'publ
 }
 
 /**
- * What happened lately, newest first: edits (a run of edits to one document by one author through one channel counts
+ * What happened lately, newest first: edits (a run of edits to one document by one author through one channel and assistant counts
  * as one item) and publish events, for documents that are visible and not deleted. System writes are left out.
  */
 export async function recentActivity(deps: CoreDeps, opts: { limit?: number } = {}): Promise<Activity[]> {
@@ -47,7 +47,7 @@ export async function recentActivity(deps: CoreDeps, opts: { limit?: number } = 
   const revisions = await deps.db
     .selectFrom('revisions')
     .innerJoin('documents', 'documents.id', 'revisions.document_id')
-    .select(['revisions.id as id', 'revisions.document_id as document_id', 'revisions.author_name as author_name', 'revisions.source as source', 'revisions.created_at as created_at'])
+    .select(['revisions.id as id', 'revisions.document_id as document_id', 'revisions.author_name as author_name', 'revisions.source as source', 'revisions.via as via', 'revisions.created_at as created_at'])
     .where('documents.deleted_at', 'is', null)
     .where('revisions.source', 'not in', HIDDEN_SOURCES)
     .$call(whereVisible(deps.registry))
@@ -68,7 +68,7 @@ export async function recentActivity(deps: CoreDeps, opts: { limit?: number } = 
     if (!document) continue
     const source = rev.source as RevisionSource
     const run = open.get(rev.document_id)
-    if (run && run.authorName === rev.author_name && run.source === source) {
+    if (run && run.authorName === rev.author_name && run.source === source && run.via === rev.via) {
       run.count += 1
       continue
     }
@@ -80,6 +80,7 @@ export async function recentActivity(deps: CoreDeps, opts: { limit?: number } = 
       document,
       revisionId: rev.id,
       count: 1,
+      via: rev.via,
     }
     open.set(rev.document_id, item)
     activity.push(item)
@@ -96,7 +97,7 @@ export async function recentActivity(deps: CoreDeps, opts: { limit?: number } = 
         listed.push(document)
       }
       if (listed.length > 0) {
-        activity.push({ kind: action, at: event.at, authorName: event.user_name, source: event.source as RevisionSource, documents: listed })
+        activity.push({ kind: action, at: event.at, authorName: event.user_name, source: event.source as RevisionSource, documents: listed, via: event.via })
       }
     }
   })

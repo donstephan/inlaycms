@@ -30,6 +30,7 @@ export interface RevisionsTable {
   message: string | null;
   created_at: string;
   release_id: string | null;
+  via: string | null;
 }
 
 export interface PublishEventsTable {
@@ -41,6 +42,15 @@ export interface PublishEventsTable {
   message: string | null;
   /** JSON: Array<{ documentId, revisionId: number | null, action: 'publish' | 'unpublish' }> */
   items: string;
+  via: string | null;
+}
+
+/** The access level an assistant has for a user, and when its older tokens stop working. */
+export interface AssistantAccessTable {
+  user_id: string;
+  client_id: string;
+  level: Generated<string>;
+  tokens_before: number | null;
 }
 
 export interface RefsTable {
@@ -175,6 +185,7 @@ export interface Database {
   token_cutoffs: TokenCutoffsTable;
   site_lock: SiteLockTable;
   integrations: IntegrationsTable;
+  assistant_access: AssistantAccessTable;
   releases: ReleasesTable;
   release_migrations: ReleaseMigrationsTable;
   user: UserTable;

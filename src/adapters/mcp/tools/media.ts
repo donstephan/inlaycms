@@ -1,9 +1,10 @@
-import type { McpServer, ToolAnnotations } from '@modelcontextprotocol/server'
+import type { ToolAnnotations } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import { createUploadToken, UPLOAD_TTL_MS } from '../../../core/auth/upload-token.js'
 import { InlayError } from '../../../core/errors.js'
 import { t } from '../../../core/messages/index.js'
 import type { Ctx, MediaInfo } from '../../../core/types.js'
+import type { ToolRegistrar } from '../access.js'
 import { mediaUrl } from '../agent-refs.js'
 import { DESTRUCTIVE, IDEMPOTENT_EDIT, READ_ONLY } from '../documents.js'
 import { ok, tool } from '../results.js'
@@ -80,7 +81,7 @@ function requestUpload(deps: McpDeps, ctx: Ctx) {
 }
 
 /** `list_media`, `set_media_alt`, `delete_media`, `upload_media_from_url` and `request_media_upload`. */
-export function register(server: McpServer, deps: McpDeps, ctx: Ctx): void {
+export function register(server: ToolRegistrar, deps: McpDeps, ctx: Ctx): void {
   const run = <A>(fn: (args: A) => Promise<unknown> | unknown) =>
     tool<A, unknown>(async (args) => ok(await fn(args)), deps.log)
 

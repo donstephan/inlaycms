@@ -1,4 +1,3 @@
-import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import { contentFromAgent, fromAgent, parsePath } from '../../../core/agent/format.js'
 import type { PatchOp } from '../../../core/core.js'
@@ -15,6 +14,7 @@ import { designedInCode } from '../../../core/registry/designed.js'
 import type { Registry } from '../../../core/registry/registry.js'
 import type { ContentIssue, Ctx, DocumentData, DocumentSummary, PathSegment } from '../../../core/types.js'
 import { previewLink } from '../../site/preview.js'
+import type { ToolRegistrar } from '../access.js'
 import { pageUrl } from '../agent-refs.js'
 import { DESTRUCTIVE, documentOf, EDIT, livePath, READ_ONLY } from '../documents.js'
 import { ok, tool } from '../results.js'
@@ -373,7 +373,7 @@ async function getPreviewLink(deps: McpDeps, args: z.infer<typeof previewLinkInp
 }
 
 /** `update_document`, `create_entry`, `create_translation`, `delete_entry`, `list_pending_changes` and `get_preview_link`. */
-export function register(server: McpServer, deps: McpDeps, ctx: Ctx): void {
+export function register(server: ToolRegistrar, deps: McpDeps, ctx: Ctx): void {
   const run = <A>(fn: (args: A) => Promise<unknown>) => tool<A, unknown>(async (args) => ok(await fn(args)), deps.log)
 
   server.registerTool(

@@ -7,6 +7,7 @@ All notable changes to Inlay are recorded here. The format follows [Keep a Chang
 ### Added
 
 - Two-step login: each person can turn on a code from an authenticator app under Account, asked for after their password at login. API keys, push tokens and connected assistants don't ask for it. `inlaycms reset-two-factor --email <email>` turns it off for someone who lost their phone.
+- Assistant access: each connected assistant and each API key has a level, Read only, Drafts only or Everything. You choose it on the consent page and when you create a key, and change it under Account, where it applies to the assistant's next request. You can also disconnect one assistant, which can ask to connect again. Assistants and keys that already exist keep Everything. `inlaycms create-token --access <read|drafts|full>` sets a key's level (not with `--push`). History, the editor and the dashboard show which assistant or key made a change, and `list_revisions` returns it as `via`.
 
 ### Changed
 

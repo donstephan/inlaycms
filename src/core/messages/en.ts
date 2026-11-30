@@ -228,7 +228,7 @@ export const en = {
   'definition.notFound':
     'The site\'s notFound names "{name}", but it must be the name of a singleton with path: null whose template has a render function.',
   'definition.publicPath':
-    'The site\'s publicPaths lists "{path}", but every entry must be a path starting with /, such as /healthz.',
+    'The site\'s publicPaths lists "{path}", but every entry must be a path starting with /, such as /hooks/payments.',
   'definition.secretName':
     'The site\'s secrets list "{name}" more than once or in the wrong form. Each secret is listed once, in capital letters, digits and underscores starting with a letter, such as SLACK_WEBHOOK.',
   'definition.headerName':

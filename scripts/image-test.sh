@@ -7,11 +7,12 @@ root=$(cd "$(dirname "$0")/.." && pwd -P)
 image=inlaycms-image-test
 port=3198
 dev=inlaycms-image-test-dev
+host=inlaycms-image-test-host
 work=$(mktemp -d)
 site=$work/site
 
 cleanup() {
-  docker rm -f "$dev" >/dev/null 2>&1 || true
+  docker rm -f "$dev" "$host" >/dev/null 2>&1 || true
   rm -rf "$work"
 }
 trap cleanup EXIT
@@ -91,8 +92,25 @@ sed 's|<h1|<h1 data-image-test="edited"|' site.tsx >site.tsx.new && mv site.tsx.
 wait_for 'data-image-test="edited"' || fail 'dev restarts on an edit'
 pass 'dev restarts on an edit'
 
+[ "$(docker inspect -f '{{if .State.Health}}has{{else}}none{{end}}' "$dev")" = none ] || fail "the wrapper's containers have no health check"
+pass "the wrapper's containers have no health check"
+
 docker stop "$dev" >/dev/null
 printf 'image-test-password-123\n' | inlaycms create-owner --email owner@example.com --name Owner >/dev/null || fail 'create-owner'
 pass 'create-owner reads the password from stdin'
+
+mkdir "$work/host-data"
+dev=$host
+docker run -d --name "$host" -u "$(id -u):$(id -g)" -v "$work/host-data:/data" \
+  -e INLAY_PORT=3111 -e INLAY_BASE_URL=http://localhost:3111 -e INLAY_SECRET=image-test-secret-0123456789abcdef0123 \
+  -e "INLAY_TRUSTED_KEYS=$(cat "$root/example/keys/dev.pub")" --health-interval=2s "$image" >/dev/null || fail 'serve starts'
+healthy=
+for _ in $(seq 1 60); do
+  if [ "$(docker inspect -f '{{.State.Health.Status}}' "$host" 2>/dev/null)" = healthy ]; then healthy=1; break; fi
+  sleep 1
+done
+[ -n "$healthy" ] || fail 'serve reports healthy to Docker on its own port'
+pass 'serve reports healthy to Docker on its own port'
+docker rm -f "$host" >/dev/null
 
 echo 'All image tests passed.'

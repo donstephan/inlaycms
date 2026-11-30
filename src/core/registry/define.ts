@@ -194,7 +194,7 @@ export interface SiteDefinition {
   seo: SeoSettings
   /** A singleton with `path: null`, rendered with status 404 when no page matches. */
   notFound: string | null
-  /** Exact paths that answer without the site password, such as a health check. */
+  /** Exact paths that answer without the site password, such as a webhook. */
   publicPaths: string[]
   /** Names of the secrets the host provides, such as `SLACK_WEBHOOK`. */
   secrets: string[]

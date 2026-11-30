@@ -4,6 +4,10 @@ All notable changes to Inlay are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+
+- A host answers `GET /_inlay/health` with 200 `{"status":"ok"}` while it is serving and 503 `{"status":"unavailable"}` when the site is down or its database can't be read. It needs no password and is kept out of the request log, so a load balancer or uptime monitor can use it. The Inlay image has a Docker health check on it, so `docker ps` shows whether the host is healthy. If you use the `inlaycms` wrapper script, install it again from the new image: an older copy leaves the check on for `dev`, which then shows as unhealthy on a port other than 3000.
+
 ## [0.8.0] - 2026-11-30
 
 ### Added

@@ -1,5 +1,6 @@
 import Fastify from 'fastify'
 import { Writable } from 'node:stream'
+import { registerHealthRoute } from '../../src/adapters/site/health.js'
 import { quietRequests, redactUrl, requestLogger } from '../../src/host/logging.js'
 
 describe('redactUrl', () => {
@@ -30,6 +31,25 @@ describe('requestLogger', () => {
     const log = lines.join('')
     expect(log).toContain('/_inlay/preview?token=[redacted]&path=/')
     expect(log).not.toContain('secret-value')
+  })
+
+  it('logs no line for a health check, even when every request is logged', async () => {
+    const lines: string[] = []
+    const stream = new Writable({
+      write(chunk: Buffer, _encoding, done) {
+        lines.push(chunk.toString())
+        done()
+      },
+    })
+    const app = Fastify({ logger: { ...requestLogger, stream } })
+    registerHealthRoute(app, { check: () => true, unavailable: false })
+    app.get('/other', async () => 'ok')
+    expect((await app.inject({ method: 'GET', url: '/_inlay/health' })).statusCode).toBe(200)
+    await app.inject({ method: 'GET', url: '/other' })
+    await app.close()
+    const urls = lines.map((line) => (JSON.parse(line) as { req?: { url?: string } }).req?.url)
+    expect(urls).toContain('/other')
+    expect(urls).not.toContain('/_inlay/health')
   })
 
   it('logs no line for a request that works when requests are quiet, and still logs one that fails', async () => {

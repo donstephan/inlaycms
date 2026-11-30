@@ -5,7 +5,7 @@ import type { AuthService } from '../../core/auth/service.js'
 import { DEFAULT_KEEP, SCHEDULE_INTERVAL_MS } from '../../core/backup/schedule.js'
 import { bootInlay } from '../../core/boot.js'
 import { readOnlyCore, type Core } from '../../core/core.js'
-import { dataVersion } from '../../core/db/connection.js'
+import { canRead, dataVersion } from '../../core/db/connection.js'
 import { InlayError } from '../../core/errors.js'
 import { DEFAULT_MAX_BYTES, DEFAULT_UPLOAD_TYPES } from '../../core/media/detect.js'
 import { t } from '../../core/messages/index.js'
@@ -36,6 +36,7 @@ import { createSiteIntegrations, type SiteIntegrations } from './integrations.js
 import { startBackupSchedule, type BackupSchedule } from './backup-schedule.js'
 import { isAssetOnlyRequest, isLockedRequest, registerSiteLockGate, registerUnlockRoute } from './lock.js'
 import { codeFilesFor, registerCodeFileRoutes } from './code-files.js'
+import { registerHealthRoute } from './health.js'
 import { registerMediaRoutes } from './media-routes.js'
 import { registerPublicRoutes, rootPublicPath, sendPublicFile } from './public.js'
 import { previewLink, readPreview, registerPreviewRoutes } from './preview.js'
@@ -556,6 +557,7 @@ const plugin: FastifyPluginAsync<InlayOptions> = async (app, opts) => {
   app.addHook('onClose', async () => stopGenerations())
   const consentAsset = await loadConsentAsset()
   registerConsentRoute(app, consentAsset)
+  if (opts.preview !== 'forced') registerHealthRoute(app, { check: () => canRead(db), unavailable: opts.noSite === 'unavailable' })
   const siteIntegrations = createSiteIntegrations({
     core,
     site: registry.site,

@@ -37,3 +37,7 @@ To cache a site file for a year, link it with `ctx.asset('site.css')` in a templ
 
 Tune the shared lifetime with `INLAY_CDN_MAX_AGE` (seconds, default 15) and `INLAY_CDN_STALE_IF_ERROR` (seconds, default 86400). `INLAY_CDN_MAX_AGE=0` makes shared caches revalidate on every request, which still saves bandwidth through the 304s. Preview pages are never cached (`no-store`), so a draft cannot reach a shared cache. Published pages are marked `Vary: Cookie`; if your CDN ignores that header for HTML, add a rule to bypass its cache when the `inlay_preview` cookie is present, or editors with a preview cookie may be served the cached public page.
 
+## When the server is down
+
+While the server is down or restarting, a CDN keeps serving what it has already cached: pages for up to `INLAY_CDN_STALE_IF_ERROR` (a day by default), if it honours `stale-if-error`, and media for as long as it keeps them. It can't serve a page nobody has requested yet, and it can't serve the site's own routes, such as a contact form, or the admin and MCP. To watch the server itself, point your monitor at `/_inlay/health` (see [Running a host](/docs/guides/releases#running-a-host)).
+

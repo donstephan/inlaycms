@@ -51,6 +51,8 @@ if [ "$command" = dev ] || [ "$command" = serve ]; then
   run+=(-p "127.0.0.1:$port:$port")
   if [ -z "${INLAY_HOST:-}" ]; then run+=(-e INLAY_HOST=0.0.0.0); fi
 fi
+# The image's health check asks the host on INLAY_PORT: right for serve, and for nothing else run here.
+if [ "$command" != serve ]; then run+=(--no-healthcheck); fi
 
 extra=()
 if [ -n "${INLAY_DOCKER_ARGS:-}" ]; then read -r -a extra <<<"$INLAY_DOCKER_ARGS"; fi

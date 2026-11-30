@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import type { FastifyInstance } from 'fastify'
+import { createPreviewToken } from '../../src/core/preview.js'
 import { previewLink } from '../../src/adapters/site/preview.js'
 import { AUTH, type HostApi } from '../../src/adapters/site/plugin.js'
 import { openDatabase } from '../../src/core/db/connection.js'
@@ -365,6 +366,16 @@ describe('the admin and MCP under the host', () => {
       t('admin.readOnly', { name: 'Spring refresh' }),
     )
     expect((await olivia.post('/admin/redirects', { from: '/a', to: '/b' })).statusCode).toBe(403)
+  })
+
+  it('answers a health check itself, also for a browser that is previewing a staged release', async () => {
+    const startPreview = vi.fn<NonNullable<HostApi['startPreview']>>(async () => preview!.socket)
+    const { app, stagedId } = await hostApp({ requestActivation: async () => summary, startPreview, stopPreview: async () => {} })
+    const cookie = `inlay_preview=${createPreviewToken(config.secret, now(), { release: stagedId })}`
+    const res = await app.inject({ url: '/_inlay/health', headers: { cookie } })
+    expect(res.statusCode).toBe(200)
+    expect(res.json()).toEqual({ status: 'ok' })
+    expect(startPreview).not.toHaveBeenCalled()
   })
 
   it("the live site's preview of drafts keeps its own banner, not a release's", async () => {

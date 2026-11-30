@@ -25,3 +25,19 @@ export function dataVersion(db: Kysely<Database>): number | null {
   const sqlite = handles.get(db);
   return sqlite === undefined ? null : (sqlite.pragma('data_version', { simple: true }) as number);
 }
+
+/**
+ * Whether a connection `openDatabase` made can still read the database. Read straight from the connection, so it
+ * never waits behind a transaction Kysely has open on it, and a WAL read doesn't wait for another connection's writer.
+ * False for a closed connection, one made elsewhere, or a read that fails.
+ */
+export function canRead(db: Kysely<Database>): boolean {
+  const sqlite = handles.get(db);
+  if (sqlite === undefined) return false;
+  try {
+    sqlite.pragma('schema_version', { simple: true });
+    return true;
+  } catch {
+    return false;
+  }
+}

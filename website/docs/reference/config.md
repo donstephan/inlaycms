@@ -55,7 +55,7 @@ export const site = defineSite({
 | `admin` | The admin's `name`, `logo` (a URL path under `/public/`) and `theme`. See [Branding](/docs/guides/admin#branding). | `{}` |
 | `seo` | Search and sharing defaults: `titleTemplate` (with `%s` exactly once), `description` and `image` (a path under `/public/`). See [Search and sharing](/docs/guides/seo). | `{}` |
 | `notFound` | The name of a singleton with `path: null` and a `render`, rendered with status 404 when no page matches. | none |
-| `publicPaths` | Exact paths that answer without the site password, such as `/healthz`. Each starts with `/`. See [Site password](/docs/guides/site-password). | `[]` |
+| `publicPaths` | Exact paths that answer without the site password, such as `/hooks/payments`. Each starts with `/`. See [Site password](/docs/guides/site-password). | `[]` |
 | `secrets` | The names of the secrets the host provides, such as `SLACK_WEBHOOK`: uppercase letters, digits and `_`, starting with a letter. Routes read them as `ctx.secrets`. | `[]` |
 | `headers` | Response headers laid over Inlay's security defaults, by name: a string replaces the default, `false` leaves it out. See [Security headers](/docs/guides/security#security-headers). | `{}` |
 | `integrations` | Third-party scripts the owner can switch on, from `defineIntegration`. | `[]` |
@@ -195,8 +195,8 @@ A route of the site's own, such as a form handler.
 
 ```ts
 defineRoute({
-  method: 'GET',
-  path: '/healthz',
+  method: 'POST',
+  path: '/hooks/payments',
   handler: async () => ({ body: 'ok' }),
 })
 ```

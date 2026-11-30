@@ -43,8 +43,12 @@ WORKDIR /opt/inlaycms
 COPY --from=deps /opt/inlaycms/node_modules node_modules
 RUN ln -s /opt/inlaycms/node_modules /node_modules && mkdir /data && chown node:node /data
 COPY docker/inlaycms wrapper/inlaycms
+COPY docker/healthcheck.mjs healthcheck.mjs
 USER node
 ENV PATH=/opt/inlaycms/node_modules/.bin:$PATH INLAY_DATA_DIR=/data
 VOLUME /data
 EXPOSE 3000
+# Asks the host's /_inlay/health on its own port (INLAY_PORT). The wrapper turns it off for everything it runs but serve.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+  CMD ["node", "/opt/inlaycms/healthcheck.mjs"]
 CMD ["inlaycms", "serve"]

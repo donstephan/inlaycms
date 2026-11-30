@@ -45,6 +45,8 @@ npx inlaycms serve
 
 `serve` runs the live release in a worker process and keeps the database untouched at start: shipped content is applied only when a release is activated. With no release yet, the site shows a plain "no site yet" page (status 200, not indexed) and the admin works. When a live site can't be served (its release is missing from the data folder, was packed with a version of Inlay this server no longer runs (or a newer minor version of Inlay than the server), or keeps crashing), visitors get a "temporarily unavailable" page instead, with status 503 and `Retry-After`, so search engines keep the site; the admin still works. A worker that crashes is started again. On SIGTERM or SIGINT it finishes the requests in flight, closes the database and exits.
 
+The host answers `GET /_inlay/health` with status 200 and `{"status":"ok"}` while it is serving, and with 503 and `{"status":"unavailable"}` when the site is down or its database can't be read. It needs no password, so it is the address to give a load balancer or an uptime monitor. A host with no release yet answers 200. The Inlay image has a Docker health check on it, so `docker ps` shows `healthy`. Plain Docker only reports it and Docker Swarm acts on it; on Kubernetes, point a probe at `/_inlay/health`.
+
 The Docker image, `ghcr.io/donstephan/inlaycms` (also the CLI: see [Without Node: the Docker image](/docs/docker#without-node-the-docker-image)), runs `inlaycms serve` with `INLAY_DATA_DIR=/data` on a volume and port 3000. With `INLAY_SECRET` and `INLAY_TRUSTED_KEYS` set in your shell:
 
 ```sh

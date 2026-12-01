@@ -15,10 +15,15 @@ const MAX_ITEMS = 8
  * What an editor should look at: missing translations, images without a description, and links to deleted content.
  * `rows.singletons` saves working out the pages' translations again when the caller already has them.
  */
-export async function needsAttention(ctx: AdminContext, rows: { singletons?: TranslationRow[] } = {}): Promise<AttentionItem[]> {
+export async function needsAttention(ctx: AdminContext, rows: { singletons?: TranslationRow[] } = {}, now?: Date): Promise<AttentionItem[]> {
   const { core } = ctx
   const { registry } = core
   const items: AttentionItem[] = []
+
+  const { totals } = await core.analyticsReport({ days: 1, granularity: 'hour', now: now ?? ctx.now() })
+  if (totals.serverErrors > 0) {
+    items.push({ icon: 'chart', text: t('admin.attention.serverErrors', { count: totals.serverErrors }), href: '/admin/analytics?days=1' })
+  }
 
   if (registry.locales.length > 1) {
     const pages = rows.singletons ?? (await translationRows(ctx, registry.site.singletons))

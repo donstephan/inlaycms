@@ -273,3 +273,20 @@ export interface CustomTheme {
 
 /** A built-in daisyUI theme name, or colors laid over a base theme. */
 export type AdminTheme = string | CustomTheme
+
+export type AnalyticsPeriod = 'hour' | 'day'
+export interface AnalyticsRetention { hourlyDays: number; dailyDays: number }
+export interface AnalyticsBatch {
+  traffic: Array<{ period: AnalyticsPeriod; bucket: string; status: number; requests: number; bytes: number }>
+  pages: Array<{ period: AnalyticsPeriod; bucket: string; path: string; requests: number }>
+}
+export interface AnalyticsPoint { bucket: string; ok: number; redirect: number; notFound: number; refused: number; error: number; bytes: number }
+export interface AnalyticsReport {
+  totals: { requests: number; bytes: number; serverErrors: number; notFound: number }
+  /** Oldest first, one per bucket in the range, empty buckets as zeros. */
+  series: AnalyticsPoint[]
+  /** At most 20, most requested first, ties by path. */
+  topPages: Array<{ path: string; requests: number }>
+  /** The earliest day with any count, `YYYY-MM-DD`; null when nothing was counted yet. */
+  since: string | null
+}

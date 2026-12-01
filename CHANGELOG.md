@@ -7,6 +7,7 @@ All notable changes to Inlay are recorded here. The format follows [Keep a Chang
 ### Added
 
 - A host answers `GET /_inlay/health` with 200 `{"status":"ok"}` while it is serving and 503 `{"status":"unavailable"}` when the site is down or its database can't be read. It needs no password and is kept out of the request log, so a load balancer or uptime monitor can use it. The Inlay image has a Docker health check on it, so `docker ps` shows whether the host is healthy. If you use the `inlaycms` wrapper script, install it again from the new image: an older copy leaves the check on for `dev`, which then shows as unhealthy on a port other than 3000.
+- An Analytics screen in the admin, for everyone with a login: requests to the public site, data sent, server errors and pages not found, as totals and a chart by hour or by day, plus the top pages people opened. Only counts per hour and per day are kept, with no cookies and nothing about visitors. Inlay's own addresses, such as the admin, are not counted, and bots count in the totals but not in the top pages. Hourly counts are kept for 7 days and daily counts for 90; `INLAY_ANALYTICS_HOURLY_DAYS` and `INLAY_ANALYTICS_DAILY_DAYS` change that. A CDN or proxy cache that answers a request itself keeps it from being counted, so these are the requests your host served.
 
 ### Changed
 

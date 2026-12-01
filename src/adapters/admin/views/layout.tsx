@@ -93,7 +93,10 @@ interface NavGroups {
 /** The sections `actor` may visit, grouped as in the menu; collections carry their entry counts. */
 function navItems(ctx: AdminContext, actor: Actor, counts: Record<string, { total: number }>): NavGroups {
   const { site } = ctx.core.registry
-  const top: NavItem[] = [{ section: 'dashboard', href: '/admin', label: t('admin.nav.dashboard'), icon: 'dashboard' }]
+  const top: NavItem[] = [
+    { section: 'dashboard', href: '/admin', label: t('admin.nav.dashboard'), icon: 'dashboard' },
+    { section: 'analytics', href: '/admin/analytics', label: t('admin.nav.analytics'), icon: 'chart' },
+  ]
   const content: NavItem[] = []
   const blocks: NavItem[] = []
   const custom = new Map<string, NavItem[]>()

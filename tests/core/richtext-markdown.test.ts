@@ -844,7 +844,8 @@ describe('large and awkward input', () => {
     expect(back.ok && emphasis(back.doc)).toEqual(emphasis(bolds))
     const paragraphs = doc(...Array.from({ length: 20000 }, (_, i) => para(text(`p${i} `), text('b', [bold]))))
     expectRoundTripOf(fast(3000, () => richTextToMarkdown(paragraphs)), paragraphs)
-  })
+    // The `fast` budgets time the writing; reading five 20,000-node documents back takes seconds on a slow CI runner.
+  }, 30_000)
 })
 
 function expectRoundTripOf(markdown: string, d: RichTextDoc) {

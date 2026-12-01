@@ -10,6 +10,22 @@ The admin lives at `https://<your-site>/admin`. Owners and editors use it to edi
 
 When a release adds a required field, published content that leaves it empty stays live as it is, but the admin points it out: the dashboard counts it per type ("Missing information on the live site"), lists mark each page or entry with "Needs attention", and the editor says which fields to fill in before publishing again.
 
+## Analytics
+
+Everyone with an admin login can open **Analytics**, a quick check on how the public site is doing. For a time range (24 hours, 7 days, 30 days and the longest the host keeps), it shows:
+
+- the number of requests, the data sent, the server errors (with their share of all requests) and the pages not found;
+- a bar chart of requests by hour (up to 7 days) or by day, split into served, redirected, not found, refused (such as a locked site's password screen) and server errors;
+- the top pages people opened.
+
+Every request to the public site counts: pages, the site's own routes, files under `/public/`, media, the sitemap and errors. Inlay's own addresses (the admin, login, the assistant connection at `/mcp`, `/_inlay/` and `/.well-known/`) are never counted. Nothing about visitors is kept: no cookies, IP addresses, browsers or query strings, only counts per hour and per day, so there is nothing to ask consent for.
+
+Search engines and other bots count in the totals, since they are real load on the server, but not in the top pages. A page view there is a page (not a file or an image) answered normally, to a browser that doesn't call itself a bot.
+
+The host keeps hourly counts for 7 days and daily counts for 90 days, and deletes older ones as it goes. [`INLAY_ANALYTICS_HOURLY_DAYS` and `INLAY_ANALYTICS_DAILY_DAYS`](/docs/reference/environment#the-host) change that; the longest range the screen offers follows the daily setting. Lowering a setting deletes the older counts within a minute.
+
+These are requests served by this host. If a CDN or proxy cache in front of it answers a request from its cache, Inlay never sees that request, so the numbers can be well below the site's real traffic.
+
 ## Releases
 
 Owners find every release on the host under **Releases**: its name, state (live, ready to activate, previously live or deleted), who pushed it and when, and when it was made live. A release's page shows what it would change against the live release (as `inlaycms push` reports it), the secrets it needs, the key it was signed with and its migration functions; the live release's page also lists the content it hides (types, languages, slots and fields the site no longer has, with how many documents hold them). From there an owner can:

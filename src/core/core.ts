@@ -33,6 +33,7 @@ import { InlayError } from './errors.js'
 import { basename } from 'node:path'
 import type { Database } from './db/schema.js'
 import { DEFAULT_MAX_BYTES, DEFAULT_UPLOAD_TYPES } from './media/detect.js'
+import { analyticsReport, recordAnalytics } from './analytics/analytics.js'
 import { addMedia, deleteMedia, getMedia, listMedia, lookupMedia, mediaFile, mediaStats, setMediaAlt } from './media/library.js'
 import { codeImageVariant, mediaVariant, type VariantFormat } from './media/variants.js'
 import { fileMediaStore } from './media/store.js'
@@ -45,7 +46,7 @@ import { codeRedirectLoops, createRedirect, deleteRedirect, importRedirects, lis
 import { groupIdsByKey, liveAlternates, liveDocuments, liveEntries, liveSingleton } from './site/live.js'
 import { resolvePath } from './site/resolve.js'
 import { sitemapEntries, type SitemapEntry } from './site/sitemap.js'
-import type { Activity, ContentInput, CoreDeps, Ctx, DocumentData, DocumentSummary, DocumentView, ContentRef, Usage, DiffEntry, RevisionMeta, UploadLimits, MediaInfo, MediaStatus, LiveDocument, LiveState, RouteMatch, Redirect, RedirectInput, CodeRedirect } from './types.js'
+import type { Activity, ContentInput, CoreDeps, Ctx, DocumentData, DocumentSummary, DocumentView, ContentRef, Usage, DiffEntry, RevisionMeta, UploadLimits, MediaInfo, MediaStatus, LiveDocument, LiveState, RouteMatch, Redirect, RedirectInput, CodeRedirect, AnalyticsBatch, AnalyticsPeriod, AnalyticsReport, AnalyticsRetention } from './types.js'
 
 export type { PatchOp, PublishResult, SaveResult, ShippedItem, ShippedReport }
 
@@ -107,6 +108,10 @@ export interface Core {
   /** Per collection: visible entries in the default language, and how many changed at or after `changedSince`. */
   countEntries(opts?: { changedSince?: string }): Promise<Record<string, { total: number; changed: number }>>
   mediaStats(): Promise<{ count: number; totalBytes: number; imagesWithoutAlt: number }>
+  /** Adds a batch of request counts to their buckets, drops buckets past the retention and trims closed ones. */
+  recordAnalytics(batch: AnalyticsBatch, opts: { retention: AnalyticsRetention; now: Date }): Promise<void>
+  /** Traffic over the last `days` days, read by hour or by day, with the top pages. */
+  analyticsReport(query: { days: number; granularity: AnalyticsPeriod; now: Date }): Promise<AnalyticsReport>
   /** Documents that link to deleted content. */
   brokenReferences(): Promise<DocumentSummary[]>
   listGaps(opts?: GapFilter): Promise<Gap[]>
@@ -269,6 +274,8 @@ export function createCore(opts: CreateCoreOptions): Core {
     findUsages: (target) => findUsages(deps, target),
     countEntries: (o) => countEntries(deps, o),
     mediaStats: () => mediaStats(deps),
+    recordAnalytics: (batch, o) => recordAnalytics(deps, batch, o),
+    analyticsReport: (q) => analyticsReport(deps, q),
     brokenReferences: () => brokenReferences(deps),
     listGaps: (opts) => listGaps(deps, opts),
     gapSummary: () => gapSummary(deps),
@@ -433,5 +440,6 @@ export function readOnlyCore(core: Core): Core {
     backup: refuse,
     scheduledBackup: refuse,
     importContent: refuse,
+    recordAnalytics: refuse,
   }
 }

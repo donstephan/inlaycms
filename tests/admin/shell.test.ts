@@ -60,7 +60,7 @@ describe('navigation', () => {
     expect(res.statusCode).toBe(200)
     const links = navLinks(res.body)
     const hrefs = links.map((l) => l.href)
-    for (const href of ['/admin', '/admin/pages', '/admin/globals', '/admin/collections/posts', '/admin/media', '/admin/redirects', '/admin/account']) {
+    for (const href of ['/admin', '/admin/analytics', '/admin/pages', '/admin/globals', '/admin/collections/posts', '/admin/media', '/admin/redirects', '/admin/account']) {
       expect(hrefs).toContain(href)
     }
     const posts = parseHtml(res.body).querySelector('nav a[href="/admin/collections/posts"] > span:not(.badge)')

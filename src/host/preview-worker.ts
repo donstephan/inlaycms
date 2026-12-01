@@ -173,6 +173,7 @@ export async function startPreviewApp(
       content: 'apply',
       readOnly: true,
       backupSchedule: false,
+      analytics: false,
       preview: 'forced',
       release: { id: releaseId, name: row.name },
       diff: async (previewCore): Promise<ContentDiff> => ({

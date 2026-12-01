@@ -19,6 +19,7 @@ export type AdminContext = AdminRouteOptions
 /** The part of the admin a page belongs to, for the navigation. */
 export type Section =
   | 'dashboard'
+  | 'analytics'
   | 'pages'
   | 'globals'
   | `collection:${string}`

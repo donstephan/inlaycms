@@ -52,7 +52,7 @@ export function sourceFromConfig(loaded: LoadedConfig): SiteSource {
  * of `inlaycms serve`; with it the app also serves the push API (`/_inlay/releases`, see `registerPushRoutes`) and
  * sends requests whose preview cookie names a staged release to that release's preview (`registerPreviewProxy`).
  *
- * A staged release's preview passes `readOnly`, `preview: 'forced'`, `release`, `backupSchedule: false` and `diff`:
+ * A staged release's preview passes `readOnly`, `preview: 'forced'`, `release`, `backupSchedule: false`, `analytics: false` and `diff`:
  * it then refuses a request the proxy forwarded for another release (421), and serves `GET /_inlay/internal/diff`
  * (what `diff` gives) to requests that didn't come through the proxy.
  */
@@ -69,6 +69,7 @@ export async function createSiteApp(
     preview?: 'forced'
     release?: { id: string; name: string }
     backupSchedule?: false
+    analytics?: false
     diff?: (core: Core) => Promise<ContentDiff>
     /** The largest release file a push may send (`PUSH_MAX_BYTES` by default); for tests. */
     pushMaxBytes?: number
@@ -136,6 +137,7 @@ export async function createSiteApp(
       ...(config.uploads && { uploads: config.uploads }),
       rateLimit: config.rateLimit,
       backupSchedule: opts.backupSchedule ?? { keep: config.backupKeep },
+      analytics: opts.analytics ?? config.analytics,
       cdn: config.cdn,
       publicMaxAge: config.publicMaxAge,
       ...(source?.publicDir != null && { publicDir: source.publicDir }),

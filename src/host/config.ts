@@ -4,7 +4,7 @@ import { isIP } from 'node:net'
 import { join } from 'node:path'
 import { InlayError } from '../core/errors.js'
 import { parsePublicKeys } from '../core/release/keys.js'
-import type { UploadLimits } from '../core/types.js'
+import type { AnalyticsRetention, UploadLimits } from '../core/types.js'
 
 export interface HostConfig {
   dataDir: string
@@ -19,6 +19,8 @@ export interface HostConfig {
   requestLog: boolean
   uploads?: UploadLimits
   backupKeep: number
+  /** How many days of hourly and daily visit counts are kept (INLAY_ANALYTICS_*_DAYS). */
+  analytics: AnalyticsRetention
   publicMaxAge: number
   cdn: { maxAge: number; staleIfError: number }
   /** The reverse proxies whose X-Forwarded-For is believed, for Fastify's `trustProxy`; false trusts none. */
@@ -46,6 +48,12 @@ function readNumber(env: NodeJS.ProcessEnv, name: string, fallback: number | und
   if (raw === undefined || raw.trim() === '') return fallback
   if (!/^\d+$/.test(raw.trim())) throw new InlayError('config', 'config.host.number', { name, value: raw })
   return Number(raw.trim())
+}
+
+function readDays(env: NodeJS.ProcessEnv, name: string, fallback: number, max: number): number {
+  const days = readNumber(env, name, fallback) as number
+  if (days < 1 || days > max) throw new InlayError('config', 'config.host.days', { name, value: env[name] ?? '', max: String(max) })
+  return days
 }
 
 /** Address ranges `trustProxy` knows by name (proxy-addr's). */
@@ -143,6 +151,10 @@ export function readHostConfig(env: NodeJS.ProcessEnv, opts: { needKeys?: boolea
     requestLog: readFlag(env, 'INLAY_REQUEST_LOG', false),
     ...(maxBytes !== undefined && { uploads: { maxBytes } }),
     backupKeep: readNumber(env, 'INLAY_BACKUP_KEEP', 14) as number,
+    analytics: {
+      hourlyDays: readDays(env, 'INLAY_ANALYTICS_HOURLY_DAYS', 7, 90),
+      dailyDays: readDays(env, 'INLAY_ANALYTICS_DAILY_DAYS', 90, 3650),
+    },
     publicMaxAge: readNumber(env, 'INLAY_PUBLIC_MAX_AGE', 3600) as number,
     cdn: {
       maxAge: readNumber(env, 'INLAY_CDN_MAX_AGE', 15) as number,

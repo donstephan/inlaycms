@@ -3,6 +3,7 @@ import type { Core } from '../../src/core/core.js'
 import type { Ctx } from '../../src/core/types.js'
 import { makeApp } from '../helpers/app.js'
 import { parseHtml, signIn, submittedForm, type AdminClient } from '../helpers/admin.js'
+import { DEFAULT_RETENTION } from '../../src/core/analytics/ranges.js'
 import { t } from '../../src/core/messages/index.js'
 import { defineContent } from '../../src/core/registry/content.js'
 import { defineSingleton, defineSite } from '../../src/core/registry/define.js'
@@ -243,5 +244,44 @@ describe('admin dashboard and lists', () => {
       expect(res.body).not.toContain('<script>alert')
       expect(res.body).toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
     }
+  })
+  describe('analytics', () => {
+    const NOW = new Date('2026-01-01T00:00:00.000Z')
+    const seed = (status: number, requests: number) =>
+      core.recordAnalytics(
+        {
+          traffic: [
+            { period: 'hour', bucket: '2026-01-01T00', status, requests, bytes: 0 },
+            { period: 'day', bucket: '2026-01-01', status, requests, bytes: 0 },
+          ],
+          pages: [],
+        },
+        { retention: DEFAULT_RETENTION, now: NOW },
+      )
+    const attentionLinks = (html: string) =>
+      [...parseHtml(html).querySelectorAll('a')].filter((a) => a.getAttribute('href') === '/admin/analytics?days=1')
+
+    it("shows today's requests with a 7-day sparkline, linking to Analytics", async () => {
+      await seed(200, 12)
+      const link = parseHtml((await eddie.get('/admin')).body).querySelector('a[href="/admin/analytics"]')
+      expect(link?.textContent).toContain('Requests today')
+      expect(link?.textContent).toContain('12')
+      expect(link?.querySelector('svg[role="img"]')).not.toBeNull()
+    })
+
+    it('shows 0 on a site with no counts', async () => {
+      const link = parseHtml((await eddie.get('/admin')).body).querySelector('a[href="/admin/analytics"]')
+      expect(link?.querySelector('.tabular-nums')?.textContent.trim()).toBe('0')
+      expect(link?.querySelector('svg[role="img"]')).not.toBeNull()
+    })
+
+    it('lists server errors from the last 24 hours under Needs attention', async () => {
+      await seed(200, 5)
+      expect(attentionLinks((await eddie.get('/admin')).body)).toEqual([])
+      await seed(503, 3)
+      const doc = parseHtml((await eddie.get('/admin')).body)
+      const link = [...doc.querySelectorAll('a')].find((a) => a.textContent.trim() === 'Server errors in the last 24 hours: 3')
+      expect(link?.getAttribute('href')).toBe('/admin/analytics?days=1')
+    })
   })
 })

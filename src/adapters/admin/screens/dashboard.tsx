@@ -10,6 +10,7 @@ import { groupActivity, type ActivityLine } from '../activity.js'
 import { needsAttention, type AttentionItem } from '../attention.js'
 import { adminActor, HTML, noticeOf, type AdminContext } from '../context.js'
 import { missingTranslations, translationRows } from '../translations.js'
+import { formatCount, Sparkline } from '../views/chart.js'
 import { Icon, type IconName } from '../views/icons.js'
 import { adminPage, initials, Time } from '../views/layout.js'
 import { sourceLabel, StatusBadge } from '../views/status.js'
@@ -56,9 +57,10 @@ interface TileProps {
   iconClass?: string
   value: Renderable
   note?: string | undefined
+  extra?: Renderable
 }
 
-function Tile({ href, label, icon, iconClass, value, note }: TileProps) {
+function Tile({ href, label, icon, iconClass, value, note, extra }: TileProps) {
   return (
     <a href={href} class="rounded-box border border-base-300 bg-base-100 px-4 py-3 hover:border-base-content/20">
       <div class="flex items-center justify-between gap-2 text-sm text-base-content/70">
@@ -67,6 +69,7 @@ function Tile({ href, label, icon, iconClass, value, note }: TileProps) {
       </div>
       <div class="mt-1 truncate text-2xl font-semibold tabular-nums">{value}</div>
       {note !== undefined && <div class="text-xs text-base-content/60">{note}</div>}
+      {extra}
     </a>
   )
 }
@@ -313,15 +316,17 @@ export function registerDashboard(scope: FastifyInstance, ctx: AdminContext): vo
     const now = ctx.now()
     const multilingual = registry.locales.length > 1
     const pageRows = multilingual ? await translationRows(ctx, registry.site.singletons) : []
-    const [waiting, activity, counts, media, attention, backup, gaps] = await Promise.all([
+    const [waiting, activity, counts, media, attention, backup, gaps, traffic] = await Promise.all([
       core.listPendingChanges(),
       core.recentActivity({ limit: ACTIVITY_LIMIT }),
       core.countEntries({ changedSince: new Date(now.getTime() - 7 * DAY_MS).toISOString() }),
       core.mediaStats(),
-      needsAttention(ctx, { singletons: pageRows }),
+      needsAttention(ctx, { singletons: pageRows }, now),
       lastBackup(ctx, actor),
       core.gapSummary(),
+      core.analyticsReport({ days: 7, granularity: 'day', now }),
     ])
+    const daily = traffic.series.map((p) => p.ok + p.redirect + p.notFound + p.refused + p.error)
     const pending: Pending = waiting.length > 0 ? await core.describeChanges(waiting.map((d) => d.id)) : []
     const untranslated = new Set(missingTranslations(pageRows).map((m) => m.def.name)).size
     const pagesNote = !multilingual
@@ -352,6 +357,13 @@ export function registerDashboard(scope: FastifyInstance, ctx: AdminContext): vo
             icon="image"
             value={media.count}
             note={t('admin.dashboard.tile.mediaSize', { size: formatSize(media.totalBytes) })}
+          />
+          <Tile
+            href="/admin/analytics"
+            label={t('admin.dashboard.tile.visits')}
+            icon="chart"
+            value={formatCount(daily.at(-1) ?? 0)}
+            extra={<Sparkline values={daily} label={t('admin.dashboard.tile.visitsTrend')} />}
           />
           {backup !== undefined && <BackupTile backup={backup} now={now} />}
         </div>

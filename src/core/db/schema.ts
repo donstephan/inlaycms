@@ -53,6 +53,23 @@ export interface AssistantAccessTable {
   tokens_before: number | null;
 }
 
+/** Request counts per period bucket and status. */
+export interface AnalyticsTrafficTable {
+  period: string;
+  bucket: string;
+  status: number;
+  requests: number;
+  bytes: number;
+}
+
+/** Page views per period bucket and path. */
+export interface AnalyticsPagesTable {
+  period: string;
+  bucket: string;
+  path: string;
+  requests: number;
+}
+
 export interface RefsTable {
   from_document_id: string;
   from_revision_id: number;
@@ -186,6 +203,8 @@ export interface Database {
   site_lock: SiteLockTable;
   integrations: IntegrationsTable;
   assistant_access: AssistantAccessTable;
+  analytics_traffic: AnalyticsTrafficTable;
+  analytics_pages: AnalyticsPagesTable;
   releases: ReleasesTable;
   release_migrations: ReleaseMigrationsTable;
   user: UserTable;

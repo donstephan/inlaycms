@@ -2,6 +2,7 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify'
+import { DEFAULT_RETENTION } from '../../src/core/analytics/ranges.js'
 import type { AuthService } from '../../src/core/auth/service.js'
 import type { Core } from '../../src/core/core.js'
 import { InlayError } from '../../src/core/errors.js'
@@ -165,6 +166,19 @@ describe('admin accessibility sweep', () => {
       role: 'editor',
     })
     await core.backup(owner)
+    await core.recordAnalytics(
+      {
+        traffic: [
+          { period: 'hour', bucket: '2026-01-01T00', status: 200, requests: 5, bytes: 1000 },
+          { period: 'day', bucket: '2026-01-01', status: 200, requests: 5, bytes: 1000 },
+        ],
+        pages: [
+          { period: 'hour', bucket: '2026-01-01T00', path: '/', requests: 5 },
+          { period: 'day', bucket: '2026-01-01', path: '/', requests: 5 },
+        ],
+      },
+      { retention: DEFAULT_RETENTION, now: new Date('2026-01-01T00:00:00.000Z') },
+    )
 
     const kitchen = (await core.findSingleton('kitchen', 'en'))!
     await core.patchDraft(
@@ -178,6 +192,8 @@ describe('admin accessibility sweep', () => {
 
     const urls = [
       '/admin',
+      '/admin/analytics',
+      '/admin/analytics?days=90',
       '/admin/pages',
       '/admin/globals',
       '/admin/collections/posts',

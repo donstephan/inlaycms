@@ -77,6 +77,20 @@ describe('readHostConfig', () => {
     expect(messageId({ ...base, INLAY_RATE_LIMIT: 'maybe' })).toBe('config.host.flag')
   })
 
+  it('reads analytics retention, 7 and 90 days by default', () => {
+    expect(readHostConfig(base).analytics).toEqual({ hourlyDays: 7, dailyDays: 90 })
+    expect(readHostConfig({ ...base, INLAY_ANALYTICS_HOURLY_DAYS: '2', INLAY_ANALYTICS_DAILY_DAYS: '365' }).analytics).toEqual({ hourlyDays: 2, dailyDays: 365 })
+  })
+
+  it('refuses analytics retention of 0, over the limit, or not a number', () => {
+    expect(messageId({ ...base, INLAY_ANALYTICS_DAILY_DAYS: '0' })).toBe('config.host.days')
+    expect(messageId({ ...base, INLAY_ANALYTICS_HOURLY_DAYS: '0' })).toBe('config.host.days')
+    expect(messageId({ ...base, INLAY_ANALYTICS_DAILY_DAYS: '3651' })).toBe('config.host.days')
+    expect(messageId({ ...base, INLAY_ANALYTICS_HOURLY_DAYS: '91' })).toBe('config.host.days')
+    expect(readHostConfig({ ...base, INLAY_ANALYTICS_HOURLY_DAYS: '90', INLAY_ANALYTICS_DAILY_DAYS: '3650' }).analytics).toEqual({ hourlyDays: 90, dailyDays: 3650 })
+    expect(messageId({ ...base, INLAY_ANALYTICS_DAILY_DAYS: 'abc' })).toBe('config.host.number')
+  })
+
   it('trusts only the reverse proxies INLAY_TRUST_PROXY names', () => {
     const trustProxy = (value: string) => readHostConfig({ ...base, INLAY_TRUST_PROXY: value }).trustProxy
     expect(trustProxy('off')).toBe(false)

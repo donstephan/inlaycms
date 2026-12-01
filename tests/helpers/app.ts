@@ -33,6 +33,7 @@ export async function appOptions(
     now: testClock(),
     rateLimit: false,
     backupSchedule: false,
+    analytics: false,
     ...opts,
     media,
     backups,
@@ -57,6 +58,7 @@ export interface MakeAppOptions {
   readOnly?: boolean
   release?: { id: string; name: string }
   adminHost?: InlayOptions['adminHost']
+  analytics?: InlayOptions['analytics']
   /** Creates owner@example.com and editor@example.com (password `OWNER_PASSWORD`) with an API key each. */
   withOwner?: boolean
 }
@@ -97,6 +99,7 @@ export async function makeApp(opts: MakeAppOptions = {}): Promise<MadeApp & { ow
     ...(opts.release && { release: opts.release }),
     ...(opts.trustedKeys && { trustedKeys: opts.trustedKeys }),
     ...(opts.adminHost && { adminHost: opts.adminHost }),
+    ...(opts.analytics !== undefined && { analytics: opts.analytics }),
   })
   const app = Fastify()
   await app.register(inlay, options)

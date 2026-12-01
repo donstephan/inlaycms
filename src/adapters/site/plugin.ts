@@ -1,6 +1,7 @@
 import { dirname, join } from 'node:path'
 import type { FastifyInstance, FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify'
 import fp from 'fastify-plugin'
+import { DEFAULT_RETENTION, MAX_RETENTION } from '../../core/analytics/ranges.js'
 import type { AuthService } from '../../core/auth/service.js'
 import { DEFAULT_KEEP, SCHEDULE_INTERVAL_MS } from '../../core/backup/schedule.js'
 import { bootInlay } from '../../core/boot.js'
@@ -14,7 +15,7 @@ import type { SiteDefinition } from '../../core/registry/define.js'
 import { buildRegistry, type Registry } from '../../core/registry/registry.js'
 import type { Entry, QueryOptions, QueryResult } from '../../core/registry/render.js'
 import { encodePath, normalizePath, presentHref, splitLocale } from '../../core/site/paths.js'
-import type { LiveState, UploadLimits } from '../../core/types.js'
+import type { AnalyticsRetention, LiveState, UploadLimits } from '../../core/types.js'
 import type { AdminHostHooks } from '../../host/hooks.js'
 import type { ActivationSummary } from '../../host/ipc.js'
 import { loadAdminAssets } from '../admin/assets.js'
@@ -27,6 +28,7 @@ import { fetchRemoteFile } from '../mcp/fetch-url.js'
 import { registerMcpRoute } from '../mcp/route.js'
 import { createInlayMcpHandler } from '../mcp/server.js'
 import { sendWebResponse, toWebRequest } from '../web.js'
+import { registerAnalytics } from './analytics.js'
 import { loadConsentAsset, registerConsentRoute } from './consent.js'
 import { publicAssets, type PublicAssets } from './assets.js'
 import { cacheControl, etagMatches, PageCache, response, type CachedResponse, type CdnOptions } from './cache.js'
@@ -64,6 +66,8 @@ export interface InlayOptions {
   rateLimit?: boolean
   /** A daily backup, and pruning to the newest `keep` (default 14) of each group. Defaults to on; `false` turns both off. */
   backupSchedule?: { keep?: number } | false
+  /** Counts public-site requests by hour and day. Defaults to on with DEFAULT_RETENTION; `false` turns it off. */
+  analytics?: Partial<AnalyticsRetention> | false
   /** Absolute path of the folder served at `/public/*`. Without it that path is not served. */
   publicDir?: string
   /** Seconds browsers and CDNs may keep `/public/*` files (default 3600). */
@@ -184,6 +188,16 @@ function checkOptions(opts: InlayOptions, registry: Registry): string {
   const keep = opts.backupSchedule === false ? undefined : opts.backupSchedule?.keep
   if (keep !== undefined && (!Number.isInteger(keep) || keep < 1)) {
     throw new InlayError('config', 'config.backupKeep', { value: String(keep) })
+  }
+  if (opts.analytics) {
+    for (const [days, max] of [
+      [opts.analytics.hourlyDays, MAX_RETENTION.hourlyDays],
+      [opts.analytics.dailyDays, MAX_RETENTION.dailyDays],
+    ] as const) {
+      if (days !== undefined && (!Number.isInteger(days) || days < 1 || days > max)) {
+        throw new InlayError('config', 'config.analyticsDays', { value: String(days), max: String(max) })
+      }
+    }
   }
   for (const def of registry.types.values()) {
     const routed =
@@ -582,8 +596,24 @@ const plugin: FastifyPluginAsync<InlayOptions> = async (app, opts) => {
       )
     })
   }
+  const given = opts.analytics || {}
+  const retention: AnalyticsRetention = {
+    hourlyDays: given.hourlyDays ?? DEFAULT_RETENTION.hourlyDays,
+    dailyDays: given.dailyDays ?? DEFAULT_RETENTION.dailyDays,
+  }
+  const analytics =
+    opts.readOnly || opts.analytics === false
+      ? undefined
+      : registerAnalytics(app, {
+          core,
+          now,
+          retention,
+          onError: (err) => app.log.error({ err }, t('log.analyticsFlushFailed')),
+          onDropped: () => app.log.warn(t('log.analyticsDropped')),
+        })
   app.addHook('onClose', async () => {
     await schedule?.stop()
+    await analytics?.stop()
     await db.destroy()
   })
 
@@ -615,6 +645,7 @@ const plugin: FastifyPluginAsync<InlayOptions> = async (app, opts) => {
     mediaDir: opts.media ?? next('media'),
     ...(opts.trustedKeys && { trustedKeys: opts.trustedKeys }),
     ...(opts.adminHost && { host: opts.adminHost }),
+    analytics: retention,
   })
   const mcp = createInlayMcpHandler({
     core,

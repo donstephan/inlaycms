@@ -1,5 +1,6 @@
 import { request as httpRequest, type IncomingMessage, type OutgoingHttpHeaders } from 'node:http'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
+import { isInlayPath, skipAnalytics } from '../adapters/site/analytics.js'
 import type { HostApi } from '../adapters/site/plugin.js'
 import { clearPreviewCookie, readPreview } from '../adapters/site/preview.js'
 import { catalogPage } from '../adapters/site/render.js'
@@ -11,17 +12,6 @@ export const PREVIEW_RELEASE_HEADER = 'x-inlay-preview-release'
 
 /** How often, at most, a preview in use is reported to the primary so it isn't stopped as idle. */
 export const PREVIEW_TOUCH_MS = 60_000
-
-/**
- * Paths the current site always answers itself, with everything under them: turning preview on and off, the push
- * API and the other `/_inlay` routes, the admin, logging in, MCP and the `.well-known` URLs. A preview only shows the
- * release's pages.
- */
-const LOCAL_PREFIXES = ['/_inlay', '/admin', '/api/auth', '/mcp', '/.well-known']
-
-function isLocal(path: string): boolean {
-  return LOCAL_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))
-}
 
 const problemOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -134,7 +124,7 @@ export function registerPreviewProxy(app: FastifyInstance, opts: PreviewProxyOpt
     if (request.headers.cookie === undefined) return
     const path = request.url.split('?')[0] ?? request.url
     // The matched route as well: Fastify answers `/%61dmin/x` with the `/admin/x` route.
-    if (isLocal(path) || (request.routeOptions.url !== undefined && isLocal(request.routeOptions.url))) return
+    if (isInlayPath(path) || (request.routeOptions.url !== undefined && isInlayPath(request.routeOptions.url))) return
     const { release } = readPreview(request, opts.secret, opts.now())
     if (release === null) return
 
@@ -152,6 +142,7 @@ export function registerPreviewProxy(app: FastifyInstance, opts: PreviewProxyOpt
       return
     }
 
+    skipAnalytics(request)
     reply.hijack()
     let outcome = await forward(request, reply, socket, release)
     // A preview stopped meanwhile: start it again, for a request without a body that can be sent again.

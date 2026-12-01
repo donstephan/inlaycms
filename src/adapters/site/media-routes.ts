@@ -1,10 +1,12 @@
 import { createReadStream } from 'node:fs'
+import { stat } from 'node:fs/promises'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { Core } from '../../core/core.js'
 import { InlayError } from '../../core/errors.js'
 import { isRasterImage } from '../../core/media/detect.js'
 import type { VariantFormat } from '../../core/media/variants.js'
 import { t } from '../../core/messages/index.js'
+import { setResponseBytes } from './analytics.js'
 
 /** A variant's file name: `<width>.<format>`. */
 export const VARIANT = /^([1-9][0-9]{0,4})\.(webp|avif|jpeg|png)$/
@@ -28,7 +30,7 @@ function sendFile(
   request: FastifyRequest,
   reply: FastifyReply,
   id: string,
-  file: { path: string; mime: string; disposition?: string },
+  file: { path: string; mime: string; size: number; disposition?: string },
 ): FastifyReply {
   const etag = `"${id}"`
   reply
@@ -37,6 +39,7 @@ function sendFile(
     .header('x-content-type-options', 'nosniff')
   if (request.headers['if-none-match'] === etag) return reply.code(304).send()
   if (file.disposition) reply.header('content-disposition', file.disposition)
+  setResponseBytes(request, file.size)
   return reply.type(file.mime).send(createReadStream(file.path))
 }
 
@@ -65,7 +68,7 @@ export function registerMediaRoutes(app: FastifyInstance, core: Core): void {
       const m = VARIANT.exec(variant)
       if (!m) return notFound(reply)
       const file = await core.mediaVariant(id, { width: Number(m[1]), format: m[2] as VariantFormat })
-      return sendFile(request, reply, id, file)
+      return sendFile(request, reply, id, { ...file, size: (await stat(file.path)).size })
     }),
   )
 }

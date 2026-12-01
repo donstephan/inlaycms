@@ -5,6 +5,7 @@ import { AUTH_BASE_PATH } from '../../core/auth/auth.js'
 import type { AuthService } from '../../core/auth/service.js'
 import type { Core } from '../../core/core.js'
 import type { Database } from '../../core/db/schema.js'
+import type { AnalyticsRetention } from '../../core/types.js'
 import { InlayError } from '../../core/errors.js'
 import { t, type MessageId } from '../../core/messages/index.js'
 import type { AdminHostHooks } from '../../host/hooks.js'
@@ -14,6 +15,7 @@ import { registerAssetRoutes, type AdminAssets } from './assets.js'
 import { adminActor, formOf, hostOf, HTML, notFound, registerScreens, SETUP_PATH } from './context.js'
 import { badOriginPage, codePage, consentPage, loginPage, messagePage, setupPage, type SetupField } from './pages.js'
 import { registerPublishRoutes } from './publish.js'
+import { registerAnalytics as registerAnalyticsScreen } from './screens/analytics.js'
 import { registerBackups } from './screens/backups.js'
 import { registerIntegrations } from './screens/integrations.js'
 import { registerSecurity } from './screens/security.js'
@@ -59,6 +61,8 @@ export interface AdminRouteOptions {
   mediaDir?: string
   /** The public keys an uploaded release must be signed with, when there is no `host` to check it. */
   trustedKeys?: readonly string[]
+  /** How long analytics are kept, which sets the ranges the Analytics screen offers; the default retention without it. */
+  analytics?: AnalyticsRetention
 }
 
 const SECURITY_HEADERS = {
@@ -388,6 +392,7 @@ export function registerAdminRoutes(app: FastifyInstance, opts: AdminRouteOption
 
     registerScreens(child, opts, (authed) => {
       registerDashboard(authed, opts)
+      registerAnalyticsScreen(authed, opts)
       registerLists(authed, opts)
       registerEditor(authed, opts)
       registerPreviewPane(authed, opts)

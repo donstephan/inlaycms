@@ -62,7 +62,7 @@ export interface InlayOptions {
   now?: () => Date
   /** Limits login attempts per client. Defaults to `true`; turn it off only in tests. */
   rateLimit?: boolean
-  /** A daily backup, keeping the newest `keep` (default 14). Defaults to on; `false` turns it off. */
+  /** A daily backup, and pruning to the newest `keep` (default 14) of each group. Defaults to on; `false` turns both off. */
   backupSchedule?: { keep?: number } | false
   /** Absolute path of the folder served at `/public/*`. Without it that path is not served. */
   publicDir?: string

@@ -17,6 +17,12 @@
   }
 }
 
+/* A plain button has the page's own color, so with the theme's flat depth it would have no edge; give it one. */
+.btn:not(.btn-ghost, .btn-link, .btn-outline, .btn-dash, .btn-soft, .btn-primary, .btn-secondary, .btn-accent, .btn-neutral,
+  .btn-info, .btn-success, .btn-warning, .btn-error, .btn-disabled, :disabled, [aria-disabled="true"]) {
+  --btn-border: color-mix(in oklab, var(--color-base-content) 20%, #0000);
+}
+
 /* Moving between admin pages crossfades the page instead of flashing it blank; the menu and top bar stay put. */
 @view-transition {
   navigation: auto;
@@ -87,4 +93,9 @@ dialog.sheet[open]::backdrop { background: rgb(28 25 23 / .35); }
 }
 @media (prefers-reduced-motion: reduce) {
   dialog.sheet, dialog.sheet::backdrop { transition: none; }
+}
+
+/* Cards are a little tighter than daisyUI's default, closer to shadcn's. */
+.card {
+  --card-p: 1.25rem;
 }

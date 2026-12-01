@@ -169,7 +169,8 @@ export interface Core {
   backup(ctx: Ctx): Promise<BackupInfo>
   /**
    * Makes a `scheduled` backup unless one was made in the last 24 hours; otherwise a `post-publish` backup if
-   * something was published after the newest backup. Then prunes each kind to the newest `keep`. Null when neither is due.
+   * something was published after the newest backup. Prunes each group to the newest `keep` (see `pruneBackups`)
+   * on every check. Null when neither backup is due.
    */
   scheduledBackup(keep: number): Promise<BackupInfo | null>
   /** The listed backup called `name`; `not_found` for anything else. Owners only. */
@@ -318,17 +319,22 @@ export function createCore(opts: CreateCoreOptions): Core {
       let reason: BackupReason
       if (scheduledBackupDue(backups, deps.now())) reason = 'scheduled'
       else if (publishBackupDue(backups, await lastPublishAt(opts.db))) reason = 'post-publish'
-      else return null
-      const info = await createBackup({
-        db: opts.db,
-        backups: dir,
-        ...(opts.media !== undefined && { media: opts.media }),
-        reason,
-        ctx: systemCtx('system'),
-        now: deps.now,
-      })
-      await pruneBackups(dir, keep)
-      return info
+      else {
+        await pruneBackups(dir, keep)
+        return null
+      }
+      try {
+        return await createBackup({
+          db: opts.db,
+          backups: dir,
+          ...(opts.media !== undefined && { media: opts.media }),
+          reason,
+          ctx: systemCtx('system'),
+          now: deps.now,
+        })
+      } finally {
+        await pruneBackups(dir, keep)
+      }
     },
     backupFile: async (name, ctx) => {
       assertCan(ctx, 'backup.read')

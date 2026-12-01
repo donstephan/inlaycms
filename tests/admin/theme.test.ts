@@ -8,7 +8,7 @@ describe('resolveTheme', () => {
     expect(theme.name).toBe('inlay')
     expect(theme.css).toContain('--color-primary:')
     expect(theme.css).toContain('--color-base-300:#e7e5e4')
-    expect(theme.css).toMatch(/;--radius-box:\.75rem;--radius-field:\.5rem;--radius-selector:\.5rem;--depth:0;--noise:0\}$/)
+    expect(theme.css).toMatch(/;--radius-box:\.5rem;--radius-field:\.375rem;--radius-selector:\.25rem;--depth:0;--noise:0\}$/)
   })
 
   it('passes built-in names through', () => {

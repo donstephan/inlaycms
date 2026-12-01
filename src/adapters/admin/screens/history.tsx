@@ -121,27 +121,27 @@ export function registerHistory(scope: FastifyInstance, ctx: AdminContext): void
     const meta = revision.meta
     const body = (
       <>
-        <p class="mb-6">
+        <p class="mb-5">
           <Time iso={meta.createdAt} />{' '}
           {meta.via === null
             ? t('admin.editor.savedBy', { name: meta.authorName, source: sourceLabel(meta.source) })
             : t('admin.editor.savedByVia', { name: meta.authorName, source: sourceLabel(meta.source), via: meta.via })}
         </p>
-        <section aria-labelledby="h-changes" class="mb-6">
+        <section aria-labelledby="h-changes" class="mb-5">
           <h2 id="h-changes" class="mb-2 text-xl font-semibold">
             {t('admin.history.changes')}
           </h2>
           <ChangeList lines={formatDiff(changes)} />
         </section>
         {sinceThen && (
-          <section aria-labelledby="h-now" class="mb-6">
+          <section aria-labelledby="h-now" class="mb-5">
             <h2 id="h-now" class="mb-2 text-xl font-semibold">
               {t('admin.history.changesNow')}
             </h2>
             <ChangeList lines={formatDiff(sinceThen)} />
           </section>
         )}
-        <section aria-labelledby="h-restore" class="mb-6">
+        <section aria-labelledby="h-restore" class="mb-5">
           <h2 id="h-restore" class="sr-only">
             {t('admin.history.restore')}
           </h2>
@@ -154,7 +154,7 @@ export function registerHistory(scope: FastifyInstance, ctx: AdminContext): void
             </p>
           </form>
         </section>
-        <section id="version" aria-labelledby="h-version" class="mb-6">
+        <section id="version" aria-labelledby="h-version" class="mb-5">
           <h2 id="h-version" class="mb-2 text-xl font-semibold">
             {t('admin.history.thisVersion')}
           </h2>

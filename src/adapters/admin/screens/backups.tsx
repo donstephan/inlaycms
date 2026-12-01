@@ -85,7 +85,7 @@ export function registerBackups(scope: FastifyInstance, ctx: AdminContext): void
     const backups = await core.listBackups(asCtx(request))
     const notice = noticeOf(request.query)
     const body = (
-      <div class="flex flex-col gap-8">
+      <div class="flex flex-col gap-5">
         {error !== undefined && (
           <Alert kind="error" id="import-error">
             {error}
@@ -122,10 +122,10 @@ export function registerBackups(scope: FastifyInstance, ctx: AdminContext): void
           <Icon name="info" />
           {t('admin.backups.restoreHint')}
         </p>
-        <div class="grid gap-6 lg:grid-cols-2">
-          <section class="card card-border bg-base-100" aria-labelledby="export-heading">
+        <div class="grid gap-4 lg:grid-cols-2">
+          <section class="card bg-base-100 shadow-sm" aria-labelledby="export-heading">
             <div class="card-body gap-4">
-              <h2 id="export-heading" class="card-title text-lg">
+              <h2 id="export-heading" class="card-title">
                 {t('admin.export.title')}
               </h2>
               <p>{t('admin.export.intro')}</p>
@@ -136,9 +136,9 @@ export function registerBackups(scope: FastifyInstance, ctx: AdminContext): void
               </div>
             </div>
           </section>
-          <section class="card card-border bg-base-100" aria-labelledby="import-heading">
+          <section class="card bg-base-100 shadow-sm" aria-labelledby="import-heading">
             <div class="card-body gap-4">
-              <h2 id="import-heading" class="card-title text-lg">
+              <h2 id="import-heading" class="card-title">
                 {t('admin.import.title')}
               </h2>
               <p id="import-hint">{t('admin.import.intro')}</p>
@@ -192,7 +192,7 @@ export function registerBackups(scope: FastifyInstance, ctx: AdminContext): void
     const actor = adminActor(request)
     const hiddenLocales = report.locales.filter((l) => l.status !== 'compatible')
     const body = (
-      <div class="flex flex-col gap-8">
+      <div class="flex flex-col gap-5">
         <p>
           {t('admin.import.exportedAt')} <Time iso={report.exportedAt} />. {t('admin.import.version', { version: report.inlayVersion })}.
         </p>

@@ -60,7 +60,7 @@ interface TileProps {
 
 function Tile({ href, label, icon, iconClass, value, note }: TileProps) {
   return (
-    <a href={href} class="rounded-box border border-base-300 bg-base-100 p-4 hover:border-base-content/20">
+    <a href={href} class="rounded-box border border-base-300 bg-base-100 px-4 py-3 hover:border-base-content/20">
       <div class="flex items-center justify-between gap-2 text-sm text-base-content/70">
         {label}
         <Icon name={icon} {...(iconClass !== undefined && { class: iconClass })} />
@@ -331,7 +331,7 @@ export function registerDashboard(scope: FastifyInstance, ctx: AdminContext): vo
         : t('admin.dashboard.tile.allTranslated')
 
     const body = (
-      <div class="flex flex-col gap-6">
+      <div class="flex flex-col gap-5">
         <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {registry.site.collections.slice(0, TILE_COLLECTIONS).map((c) => {
             const count = counts[c.name] ?? { total: 0, changed: 0 }
@@ -355,10 +355,10 @@ export function registerDashboard(scope: FastifyInstance, ctx: AdminContext): vo
           />
           {backup !== undefined && <BackupTile backup={backup} now={now} />}
         </div>
-        <div class="grid gap-6 lg:grid-cols-3">
+        <div class="grid gap-4 lg:grid-cols-3">
           <PendingCard ctx={ctx} pending={pending} wide={attention.length === 0 && gaps.length === 0} />
           {(attention.length > 0 || gaps.length > 0) && (
-            <div class="flex flex-col gap-6 lg:col-span-1">
+            <div class="flex flex-col gap-4 lg:col-span-1">
               {gaps.length > 0 && <GapsCard ctx={ctx} gaps={gaps} />}
               {attention.length > 0 && <AttentionCard items={attention} />}
             </div>

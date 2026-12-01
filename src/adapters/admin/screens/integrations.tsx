@@ -184,7 +184,7 @@ export function registerIntegrations(scope: FastifyInstance, ctx: AdminContext):
     const states = await core.integrations(asCtx(request))
     const notice = noticeOf(request.query)
     const body = (
-      <div class="flex flex-col gap-6">
+      <div class="flex flex-col gap-5">
         <Alert kind="info">{t('admin.integrations.public')}</Alert>
         {states.map((state) => (
           <IntegrationForm state={state} posted={posted?.name === state.def.name ? posted : undefined} />

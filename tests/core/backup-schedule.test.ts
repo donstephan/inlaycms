@@ -10,6 +10,9 @@ const DAY = 86_400_000
 const HOUR = 3_600_000
 const START = Date.parse('2026-01-01T00:00:00.000Z')
 
+const name = (ms: number, reason: string) =>
+  `inlay-backup-${new Date(ms).toISOString().replace(/[:.]/g, '-')}-${reason}.tar.gz`
+
 function clock() {
   const state = { time: START }
   return { state, now: () => new Date(state.time) }
@@ -32,6 +35,21 @@ describe('scheduledBackup', () => {
     expect(await core.scheduledBackup(14)).toBeNull()
     c.state.time += DAY
     expect(await core.scheduledBackup(14)).not.toBeNull()
+  })
+
+  it('prunes on a check that makes no backup', async () => {
+    const c = clock()
+    const { core, backupsDir } = await makeCore({ backups: true, now: c.now })
+    expect((await core.scheduledBackup(2))?.reason).toBe('scheduled')
+    for (const days of [3, 2, 1]) await writeFile(join(backupsDir!, name(START - days * DAY, 'pre-activation')), 'x')
+    c.state.time += HOUR
+    expect(await core.scheduledBackup(2)).toBeNull()
+    const left = await listBackups(backupsDir!)
+    expect(left.filter((b) => b.reason === 'pre-activation')).toHaveLength(2)
+    expect(left.filter((b) => b.reason === 'pre-activation').map((b) => b.createdAt).sort()).toEqual(
+      [START - 2 * DAY, START - DAY].map((t) => new Date(t).toISOString()),
+    )
+    expect(left.filter((b) => b.reason === 'scheduled')).toHaveLength(1)
   })
 
   it('prunes after a backup', async () => {
@@ -102,9 +120,6 @@ describe('publishBackupDue', () => {
 })
 
 describe('pruneBackups', () => {
-  const name = (ms: number, reason: string) =>
-    `inlay-backup-${new Date(ms).toISOString().replace(/[:.]/g, '-')}-${reason}.tar.gz`
-
   it('removes only the oldest scheduled backups beyond keep', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'inlay-prune-'))
     const scheduled: string[] = []
@@ -131,9 +146,6 @@ describe('pruneBackups', () => {
 })
 
 describe('pruneBackups post-publish', () => {
-  const name = (ms: number, reason: string) =>
-    `inlay-backup-${new Date(ms).toISOString().replace(/[:.]/g, '-')}-${reason}.tar.gz`
-
   it('keeps the newest keep of each pruned kind separately', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'inlay-prune-'))
     for (let i = 0; i < 3; i++) {
@@ -147,5 +159,44 @@ describe('pruneBackups post-publish', () => {
       new Date(START + 1000).toISOString(),
     ])
     expect(await listBackups(dir)).toHaveLength(4)
+  })
+})
+
+describe('pruneBackups one-off backups', () => {
+  const put = async (dir: string, ms: number, reason: string) => {
+    await writeFile(join(dir, name(ms, reason)), 'x')
+    return new Date(ms).toISOString()
+  }
+
+  it('keeps the newest keep of pre-activation and pre-import together', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'inlay-prune-'))
+    const created: string[] = []
+    for (let i = 0; i < 10; i++) {
+      created.push(await put(dir, START + i * DAY, 'pre-activation'))
+      created.push(await put(dir, START + i * DAY + 1000, 'pre-import'))
+    }
+    const removed = await pruneBackups(dir, 14)
+    expect(removed).toHaveLength(6)
+    expect(removed.map((b) => b.createdAt).sort()).toEqual(created.sort().slice(0, 6))
+    expect(await listBackups(dir)).toHaveLength(14)
+  })
+
+  it('trims a large pile of pre-activation backups to keep', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'inlay-prune-'))
+    for (let i = 0; i < 20; i++) await put(dir, START + i * DAY, 'pre-activation')
+    await put(dir, START - 2 * DAY, 'pre-import')
+    await put(dir, START - DAY, 'pre-import')
+    const removed = await pruneBackups(dir, 14)
+    expect(removed).toHaveLength(8)
+    expect(removed.every((b) => b.reason === 'pre-activation' || b.reason === 'pre-import')).toBe(true)
+    expect((await listBackups(dir)).map((b) => b.reason)).toEqual(Array(14).fill('pre-activation'))
+  })
+
+  it('never removes manual or pre-migration backups', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'inlay-prune-'))
+    for (let i = 0; i < 20; i++) await put(dir, START + i * DAY, 'manual')
+    for (let i = 0; i < 20; i++) await put(dir, START + i * DAY + 1000, 'pre-migration')
+    expect(await pruneBackups(dir, 2)).toEqual([])
+    expect(await listBackups(dir)).toHaveLength(40)
   })
 })

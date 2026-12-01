@@ -183,33 +183,35 @@ export function registerMedia(scope: FastifyInstance, ctx: AdminContext): void {
     const stored = outcome?.stored ?? []
     const accept = uploads.types.join(',')
     const body = (
-      <div class="flex flex-col gap-8">
-        <form method="get" action="/admin/media" class="flex flex-wrap items-end gap-4">
-          <div class="flex flex-col gap-1">
-            <label for="q" class="text-sm font-medium">
-              {t('admin.media.search')}
-            </label>
-            <input id="q" name="q" type="search" value={q} class="input input-bordered" />
+      <div class="flex flex-col gap-5">
+        <form method="get" action="/admin/media" class="card bg-base-100 shadow-sm">
+          <div class="card-body flex-row flex-wrap items-end gap-4">
+            <div class="flex flex-col gap-1">
+              <label for="q" class="text-sm font-medium">
+                {t('admin.media.search')}
+              </label>
+              <input id="q" name="q" type="search" value={q} class="input input-bordered" />
+            </div>
+            <div class="flex flex-col gap-1">
+              <label for="kind" class="text-sm font-medium">
+                {t('admin.media.kind')}
+              </label>
+              <select id="kind" name="kind" class="select select-bordered">
+                <option value="" selected={kind === undefined}>
+                  {t('admin.media.kind.all')}
+                </option>
+                <option value="image" selected={kind === 'image'}>
+                  {t('admin.media.kind.image')}
+                </option>
+                <option value="file" selected={kind === 'file'}>
+                  {t('admin.media.kind.file')}
+                </option>
+              </select>
+            </div>
+            <button type="submit" class="btn">
+              {t('admin.media.filter')}
+            </button>
           </div>
-          <div class="flex flex-col gap-1">
-            <label for="kind" class="text-sm font-medium">
-              {t('admin.media.kind')}
-            </label>
-            <select id="kind" name="kind" class="select select-bordered">
-              <option value="" selected={kind === undefined}>
-                {t('admin.media.kind.all')}
-              </option>
-              <option value="image" selected={kind === 'image'}>
-                {t('admin.media.kind.image')}
-              </option>
-              <option value="file" selected={kind === 'file'}>
-                {t('admin.media.kind.file')}
-              </option>
-            </select>
-          </div>
-          <button type="submit" class="btn">
-            {t('admin.media.filter')}
-          </button>
         </form>
         {files.length === 0 ? <p>{t(q !== '' || kind ? 'admin.media.noMatches' : 'admin.media.empty')}</p> : <Grid files={files} />}
         {(page > 1 || hasNext) && (
@@ -302,84 +304,92 @@ export function registerMedia(scope: FastifyInstance, ctx: AdminContext): void {
     const id = encodeURIComponent(media.id)
     const redirects = await mediaRedirects(core, media.id, ctx.baseUrl)
     const body = (
-      <div class="flex flex-col gap-8">
-        <div>
-          {isRasterImage(media.mime) ? (
-            <img src={`/media/${media.id}/960.webp`} alt={media.defaultAlt ?? ''} class="max-h-96 max-w-full" />
-          ) : (
-            <a href={`/media/${id}`} class="link">
-              {t('admin.media.download')}
-            </a>
-          )}
-        </div>
-        <dl class="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1">
-          <dt class="font-medium">{t('admin.media.type')}</dt>
-          <dd>{typeLabel(media.mime)}</dd>
-          <dt class="font-medium">{t('admin.media.size')}</dt>
-          <dd>{formatSize(media.size)}</dd>
-          {media.width !== null && media.height !== null && (
-            <>
-              <dt class="font-medium">{t('admin.media.dimensions')}</dt>
-              <dd>{t('admin.media.dimensionsValue', { width: media.width, height: media.height })}</dd>
-            </>
-          )}
-          <dt class="font-medium">{t('admin.media.uploadedBy')}</dt>
-          <dd>
-            {media.createdBy}, <Time iso={media.createdAt} />
-          </dd>
-        </dl>
-        <div class="flex flex-col gap-1">
-          <label for="media-address" class="text-sm font-medium">
-            {t('admin.media.address')}
-          </label>
-          <div class="flex gap-2">
-            <input
-              id="media-address"
-              type="text"
-              readonly
-              value={`${ctx.baseUrl.replace(/\/+$/, '')}/media/${id}`}
-              class="input input-bordered w-full font-mono"
-              aria-describedby="media-address-hint"
-              autocomplete="off"
-            />
-            <button type="button" class="btn" data-copy="media-address" data-copied={t('admin.copied')} aria-live="polite">
-              {t('admin.copy')}
-            </button>
+      <div class="flex flex-col gap-5">
+        <div class="card bg-base-100 shadow-sm">
+          <div class="card-body gap-4">
+            <div>
+              {isRasterImage(media.mime) ? (
+                <img src={`/media/${media.id}/960.webp`} alt={media.defaultAlt ?? ''} class="max-h-96 max-w-full" />
+              ) : (
+                <a href={`/media/${id}`} class="link">
+                  {t('admin.media.download')}
+                </a>
+              )}
+            </div>
+            <dl class="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1">
+              <dt class="font-medium">{t('admin.media.type')}</dt>
+              <dd>{typeLabel(media.mime)}</dd>
+              <dt class="font-medium">{t('admin.media.size')}</dt>
+              <dd>{formatSize(media.size)}</dd>
+              {media.width !== null && media.height !== null && (
+                <>
+                  <dt class="font-medium">{t('admin.media.dimensions')}</dt>
+                  <dd>{t('admin.media.dimensionsValue', { width: media.width, height: media.height })}</dd>
+                </>
+              )}
+              <dt class="font-medium">{t('admin.media.uploadedBy')}</dt>
+              <dd>
+                {media.createdBy}, <Time iso={media.createdAt} />
+              </dd>
+            </dl>
+            <div class="flex flex-col gap-1">
+              <label for="media-address" class="text-sm font-medium">
+                {t('admin.media.address')}
+              </label>
+              <div class="flex gap-2">
+                <input
+                  id="media-address"
+                  type="text"
+                  readonly
+                  value={`${ctx.baseUrl.replace(/\/+$/, '')}/media/${id}`}
+                  class="input input-bordered w-full font-mono"
+                  aria-describedby="media-address-hint"
+                  autocomplete="off"
+                />
+                <button type="button" class="btn" data-copy="media-address" data-copied={t('admin.copied')} aria-live="polite">
+                  {t('admin.copy')}
+                </button>
+              </div>
+              <p id="media-address-hint" class="text-sm">
+                {t('admin.media.addressHint')}
+              </p>
+            </div>
+            <form method="post" action={`/admin/media/${id}/alt`} class="flex flex-col gap-2">
+              <label for="alt" class="text-sm font-medium">
+                {t('admin.media.alt')}
+              </label>
+              <input id="alt" name="alt" type="text" value={media.defaultAlt ?? ''} class="input input-bordered w-full" aria-describedby="alt-hint" />
+              <p id="alt-hint" class="text-sm">
+                {t('admin.media.altHint')}
+              </p>
+              <div>
+                <button type="submit" class="btn btn-primary">
+                  {t('admin.media.altSave')}
+                </button>
+              </div>
+            </form>
           </div>
-          <p id="media-address-hint" class="text-sm">
-            {t('admin.media.addressHint')}
-          </p>
         </div>
-        <form method="post" action={`/admin/media/${id}/alt`} class="flex flex-col gap-2">
-          <label for="alt" class="text-sm font-medium">
-            {t('admin.media.alt')}
-          </label>
-          <input id="alt" name="alt" type="text" value={media.defaultAlt ?? ''} class="input input-bordered w-full" aria-describedby="alt-hint" />
-          <p id="alt-hint" class="text-sm">
-            {t('admin.media.altHint')}
-          </p>
-          <div>
-            <button type="submit" class="btn">
-              {t('admin.media.altSave')}
-            </button>
+        <section aria-labelledby="usage-heading" class="card bg-base-100 shadow-sm">
+          <div class="card-body gap-2">
+              <h2 id="usage-heading" class="card-title">
+                {t('admin.media.usageHeading')}
+              </h2>
+              {usages.length === 0 ? <p>{t('admin.media.unused')}</p> : <UsageList usages={usages} />}
           </div>
-        </form>
-        <section aria-labelledby="usage-heading" class="flex flex-col gap-2">
-          <h2 id="usage-heading" class="text-lg font-semibold">
-            {t('admin.media.usageHeading')}
-          </h2>
-          {usages.length === 0 ? <p>{t('admin.media.unused')}</p> : <UsageList usages={usages} />}
         </section>
-        <section aria-labelledby="redirects-heading" class="flex flex-col gap-2">
-          <h2 id="redirects-heading" class="text-lg font-semibold">
-            {t('admin.media.redirectsHeading')}
-          </h2>
-          {redirects.length === 0 ? <p>{t('admin.media.redirectsNone')}</p> : <RedirectList redirects={redirects} />}
-          <p class="text-sm">{t('admin.media.redirectsHint')}</p>
-          <div>
-            <a href={href('/admin/redirects', { sheet: 'add', to_path: `/media/${media.id}`, status: '302' })} class="btn">
-              {t('admin.media.redirectsAdd')}
-            </a>
+        <section aria-labelledby="redirects-heading" class="card bg-base-100 shadow-sm">
+          <div class="card-body gap-2">
+              <h2 id="redirects-heading" class="card-title">
+                {t('admin.media.redirectsHeading')}
+              </h2>
+              {redirects.length === 0 ? <p>{t('admin.media.redirectsNone')}</p> : <RedirectList redirects={redirects} />}
+              <p class="text-sm">{t('admin.media.redirectsHint')}</p>
+              <div>
+                <a href={href('/admin/redirects', { sheet: 'add', to_path: `/media/${media.id}`, status: '302' })} class="btn">
+                  {t('admin.media.redirectsAdd')}
+                </a>
+              </div>
           </div>
         </section>
         <div>

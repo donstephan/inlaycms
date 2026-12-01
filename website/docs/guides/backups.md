@@ -17,9 +17,9 @@ Inlay writes a backup once a day and keeps the newest 14. It checks when the sit
 
 On the same hourly check, if something was published or unpublished after the newest backup of any kind, Inlay writes a post-publish backup. So published changes are in a backup within about an hour, and a busy day of publishing makes at most one backup an hour. It keeps the newest 14 of these too.
 
-Only daily and post-publish backups are pruned. Backups made by hand, before a migration, before an import or before a release went live are kept.
+Backups taken before a release went live or before an import are kept the same way: the newest 14 of them together. Backups made by hand, and the backup taken before Inlay updates the database, are never deleted. The latter is how you go back to an older Inlay.
 
-On a host, `INLAY_BACKUP_KEEP` sets how many of each kind are kept (default 14). Backups go to `backups/` in the data folder (under `inlaycms dev`, next to the database). Copy them somewhere off the server.
+Backups over the limit are deleted when the site starts and on each hourly check. On a host, `INLAY_BACKUP_KEEP` sets how many are kept in each of the three groups (default 14). Backups go to `backups/` in the data folder (under `inlaycms dev`, next to the database). Copy them somewhere off the server.
 
 ## Backups from the command line
 

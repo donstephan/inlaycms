@@ -255,7 +255,7 @@ export function registerUsers(scope: FastifyInstance, ctx: AdminContext): void {
     const users = await service.listUsers(actor)
     const role = asRole(values.role) ?? 'editor'
     const body = (
-      <div class="flex flex-col gap-8">
+      <div class="flex flex-col gap-5">
         <DataTable
           id="users"
           caption={t('admin.users.table')}
@@ -400,7 +400,7 @@ export function registerUsers(scope: FastifyInstance, ctx: AdminContext): void {
     const self = user.id === actor.id
     const base = `/admin/users/${encodeURIComponent(user.id)}`
     const body = (
-      <div class="flex flex-col gap-8">
+      <div class="flex flex-col gap-5">
         <General errors={errors} id="user-error" />
         <dl class="grid max-w-md grid-cols-[auto_1fr] gap-x-4 gap-y-1">
           <dt class="font-medium">{t('admin.users.email')}</dt>
@@ -410,65 +410,71 @@ export function registerUsers(scope: FastifyInstance, ctx: AdminContext): void {
             <Time iso={user.createdAt} />
           </dd>
         </dl>
-        <section aria-labelledby="role-heading" class="flex flex-col gap-4">
-          <h2 id="role-heading" class="text-lg font-semibold">
-            {t('admin.users.roleHeading')}
-          </h2>
-          <p>{t('admin.users.roles')}</p>
-          <form method="post" action={`${base}/role`} class="flex flex-col gap-4">
-            <RoleSelect id="role" role={user.role} />
-            <div>
-              <button type="submit" class="btn">
-                {t('admin.users.saveRole')}
-              </button>
-            </div>
-          </form>
+        <section aria-labelledby="role-heading" class="card bg-base-100 shadow-sm">
+          <div class="card-body gap-4">
+            <h2 id="role-heading" class="card-title">
+              {t('admin.users.roleHeading')}
+            </h2>
+            <p>{t('admin.users.roles')}</p>
+            <form method="post" action={`${base}/role`} class="flex flex-col gap-4">
+              <RoleSelect id="role" role={user.role} />
+              <div>
+                <button type="submit" class="btn btn-primary">
+                  {t('admin.users.saveRole')}
+                </button>
+              </div>
+            </form>
+          </div>
         </section>
-        <section aria-labelledby="password-heading" class="flex flex-col gap-4">
-          <h2 id="password-heading" class="text-lg font-semibold">
-            {t('admin.users.passwordHeading')}
-          </h2>
-          {self ? (
-            <p>
-              {t('admin.users.ownPassword')}{' '}
-              <a href="/admin/account" class="link">
-                {t('admin.nav.account')}
-              </a>
-            </p>
-          ) : (
-            <>
-              <p>{t('admin.users.passwordIntro', { name: user.name })}</p>
-              <form method="post" action={`${base}/password`} class="flex flex-col gap-4">
-                <Field
-                  id="password"
-                  name="password"
-                  type="password"
-                  label={t('admin.users.newPassword')}
-                  hint={t('admin.users.passwordHint', { min: MIN_PASSWORD })}
-                  errors={errors.password}
-                  autocomplete="new-password"
-                />
-                <Field id="confirm" name="confirm" type="password" label={t('admin.users.confirm')} errors={errors.confirm} autocomplete="new-password" />
-                <div>
-                  <button type="submit" class="btn">
-                    {t('admin.users.setPassword')}
-                  </button>
-                </div>
-              </form>
-            </>
-          )}
+        <section aria-labelledby="password-heading" class="card bg-base-100 shadow-sm">
+          <div class="card-body gap-4">
+            <h2 id="password-heading" class="card-title">
+              {t('admin.users.passwordHeading')}
+            </h2>
+            {self ? (
+              <p>
+                {t('admin.users.ownPassword')}{' '}
+                <a href="/admin/account" class="link">
+                  {t('admin.nav.account')}
+                </a>
+              </p>
+            ) : (
+              <>
+                <p>{t('admin.users.passwordIntro', { name: user.name })}</p>
+                <form method="post" action={`${base}/password`} class="flex flex-col gap-4">
+                  <Field
+                    id="password"
+                    name="password"
+                    type="password"
+                    label={t('admin.users.newPassword')}
+                    hint={t('admin.users.passwordHint', { min: MIN_PASSWORD })}
+                    errors={errors.password}
+                    autocomplete="new-password"
+                  />
+                  <Field id="confirm" name="confirm" type="password" label={t('admin.users.confirm')} errors={errors.confirm} autocomplete="new-password" />
+                  <div>
+                    <button type="submit" class="btn btn-primary">
+                      {t('admin.users.setPassword')}
+                    </button>
+                  </div>
+                </form>
+              </>
+            )}
+          </div>
         </section>
         {!self && (
-          <section aria-labelledby="remove-heading" class="flex flex-col gap-4">
-            <h2 id="remove-heading" class="text-lg font-semibold">
-              {t('admin.users.removeHeading')}
-            </h2>
-            <p>{t('admin.users.removeIntro', { name: user.name })}</p>
-            <p>
-              <a href={`${base}/remove`} class="btn btn-error btn-outline">
-                {t('admin.users.remove')}
-              </a>
-            </p>
+          <section aria-labelledby="remove-heading" class="card bg-base-100 shadow-sm">
+            <div class="card-body gap-4">
+              <h2 id="remove-heading" class="card-title">
+                {t('admin.users.removeHeading')}
+              </h2>
+              <p>{t('admin.users.removeIntro', { name: user.name })}</p>
+              <p>
+                <a href={`${base}/remove`} class="btn btn-error btn-outline">
+                  {t('admin.users.remove')}
+                </a>
+              </p>
+            </div>
           </section>
         )}
       </div>
@@ -622,75 +628,77 @@ export function registerUsers(scope: FastifyInstance, ctx: AdminContext): void {
       />
     )
     return (
-      <section aria-labelledby="two-step-heading" class="flex flex-col gap-4">
-        <div class="flex items-center gap-3">
-          <h2 id="two-step-heading" class="text-lg font-semibold">
-            {t('admin.account.twoStep.heading')}
-          </h2>
-          <span data-two-step-state>
-            <Badge tone={on ? 'success' : 'ghost'}>{t(on ? 'admin.account.twoStep.on' : 'admin.account.twoStep.off')}</Badge>
-          </span>
+      <section aria-labelledby="two-step-heading" class="card bg-base-100 shadow-sm">
+        <div class="card-body gap-4">
+          <div class="flex items-center gap-3">
+            <h2 id="two-step-heading" class="card-title">
+              {t('admin.account.twoStep.heading')}
+            </h2>
+            <span data-two-step-state>
+              <Badge tone={on ? 'success' : 'ghost'}>{t(on ? 'admin.account.twoStep.on' : 'admin.account.twoStep.off')}</Badge>
+            </span>
+          </div>
+          <General errors={errors} id="two-step-error-all" />
+          {on ? (
+            <>
+              <p>{t('admin.account.twoStep.onIntro')}</p>
+              <form method="post" action="/admin/account/two-step/off" class="flex flex-col gap-4">
+                {passwordField}
+                <div>
+                  <button type="submit" class="btn">
+                    {t('admin.account.twoStep.turnOff')}
+                  </button>
+                </div>
+              </form>
+            </>
+          ) : setup !== undefined ? (
+            <>
+              <p>{t('admin.account.twoStep.scan')}</p>
+              <div class="flex flex-wrap items-start gap-6">
+                <QrCode uri={setup.uri} />
+                <div class="flex max-w-xs flex-col gap-2">
+                  <p>{t('admin.account.twoStep.key')}</p>
+                  <code id="two-step-key" class="font-mono break-words">
+                    {(setup.key.match(/.{1,4}/g) ?? []).join(' ')}
+                  </code>
+                </div>
+              </div>
+              <p>{t('admin.account.twoStep.enterCode')}</p>
+              <form method="post" action="/admin/account/two-step/confirm" class="flex flex-col gap-4">
+                <input type="hidden" name="uri" value={setup.uri} />
+                <Field
+                  id="two-step-code"
+                  name="code"
+                  label={t('auth.code.label')}
+                  errors={errors.code}
+                  autocomplete="one-time-code"
+                  inputmode="numeric"
+                />
+                <div class="flex flex-wrap items-center gap-4">
+                  <button type="submit" class="btn btn-primary">
+                    {t('admin.account.twoStep.turnOn')}
+                  </button>
+                  <a href="/admin/account" class="link">
+                    {t('admin.account.twoStep.cancel')}
+                  </a>
+                </div>
+              </form>
+            </>
+          ) : (
+            <>
+              <p>{t('admin.account.twoStep.offIntro')}</p>
+              <form method="post" action="/admin/account/two-step/setup" class="flex flex-col gap-4">
+                {passwordField}
+                <div>
+                  <button type="submit" class="btn btn-primary">
+                    {t('admin.account.twoStep.setUp')}
+                  </button>
+                </div>
+              </form>
+            </>
+          )}
+          <p class="text-sm">{t('admin.account.twoStep.keysNote')}</p>
         </div>
-        <General errors={errors} id="two-step-error-all" />
-        {on ? (
-          <>
-            <p>{t('admin.account.twoStep.onIntro')}</p>
-            <form method="post" action="/admin/account/two-step/off" class="flex flex-col gap-4">
-              {passwordField}
-              <div>
-                <button type="submit" class="btn">
-                  {t('admin.account.twoStep.turnOff')}
-                </button>
-              </div>
-            </form>
-          </>
-        ) : setup !== undefined ? (
-          <>
-            <p>{t('admin.account.twoStep.scan')}</p>
-            <div class="flex flex-wrap items-start gap-6">
-              <QrCode uri={setup.uri} />
-              <div class="flex max-w-xs flex-col gap-2">
-                <p>{t('admin.account.twoStep.key')}</p>
-                <code id="two-step-key" class="font-mono break-words">
-                  {(setup.key.match(/.{1,4}/g) ?? []).join(' ')}
-                </code>
-              </div>
-            </div>
-            <p>{t('admin.account.twoStep.enterCode')}</p>
-            <form method="post" action="/admin/account/two-step/confirm" class="flex flex-col gap-4">
-              <input type="hidden" name="uri" value={setup.uri} />
-              <Field
-                id="two-step-code"
-                name="code"
-                label={t('auth.code.label')}
-                errors={errors.code}
-                autocomplete="one-time-code"
-                inputmode="numeric"
-              />
-              <div class="flex flex-wrap items-center gap-4">
-                <button type="submit" class="btn">
-                  {t('admin.account.twoStep.turnOn')}
-                </button>
-                <a href="/admin/account" class="link">
-                  {t('admin.account.twoStep.cancel')}
-                </a>
-              </div>
-            </form>
-          </>
-        ) : (
-          <>
-            <p>{t('admin.account.twoStep.offIntro')}</p>
-            <form method="post" action="/admin/account/two-step/setup" class="flex flex-col gap-4">
-              {passwordField}
-              <div>
-                <button type="submit" class="btn">
-                  {t('admin.account.twoStep.setUp')}
-                </button>
-              </div>
-            </form>
-          </>
-        )}
-        <p class="text-sm">{t('admin.account.twoStep.keysNote')}</p>
       </section>
     )
   }
@@ -704,183 +712,189 @@ export function registerUsers(scope: FastifyInstance, ctx: AdminContext): void {
     const passwordErrors = state.password ?? {}
     const keyErrors = state.keyName?.errors ?? {}
     const body = (
-      <div class="flex flex-col gap-8">
-        <section aria-labelledby="password-heading" class="flex flex-col gap-4">
-          <h2 id="password-heading" class="text-lg font-semibold">
-            {t('admin.account.passwordHeading')}
-          </h2>
-          <p>{t('admin.account.passwordIntro')}</p>
-          <General errors={passwordErrors} id="password-error-all" />
-          <form method="post" action="/admin/account/password" class="flex flex-col gap-4">
-            <Field
-              id="current"
-              name="current"
-              type="password"
-              label={t('label.user.currentPassword')}
-              errors={passwordErrors.current}
-              autocomplete="current-password"
-            />
-            <Field
-              id="password"
-              name="password"
-              type="password"
-              label={t('admin.account.newPassword')}
-              hint={t('admin.users.passwordHint', { min: MIN_PASSWORD })}
-              errors={passwordErrors.password}
-              autocomplete="new-password"
-            />
-            <Field
-              id="confirm"
-              name="confirm"
-              type="password"
-              label={t('admin.account.confirm')}
-              errors={passwordErrors.confirm}
-              autocomplete="new-password"
-            />
-            <div>
-              <button type="submit" class="btn">
-                {t('admin.account.changePassword')}
-              </button>
-            </div>
-          </form>
+      <div class="flex flex-col gap-5">
+        <section aria-labelledby="password-heading" class="card bg-base-100 shadow-sm">
+          <div class="card-body gap-4">
+            <h2 id="password-heading" class="card-title">
+              {t('admin.account.passwordHeading')}
+            </h2>
+            <p>{t('admin.account.passwordIntro')}</p>
+            <General errors={passwordErrors} id="password-error-all" />
+            <form method="post" action="/admin/account/password" class="flex flex-col gap-4">
+              <Field
+                id="current"
+                name="current"
+                type="password"
+                label={t('label.user.currentPassword')}
+                errors={passwordErrors.current}
+                autocomplete="current-password"
+              />
+              <Field
+                id="password"
+                name="password"
+                type="password"
+                label={t('admin.account.newPassword')}
+                hint={t('admin.users.passwordHint', { min: MIN_PASSWORD })}
+                errors={passwordErrors.password}
+                autocomplete="new-password"
+              />
+              <Field
+                id="confirm"
+                name="confirm"
+                type="password"
+                label={t('admin.account.confirm')}
+                errors={passwordErrors.confirm}
+                autocomplete="new-password"
+              />
+              <div>
+                <button type="submit" class="btn btn-primary">
+                  {t('admin.account.changePassword')}
+                </button>
+              </div>
+            </form>
+          </div>
         </section>
         <TwoStepSection on={twoStepOn} state={state.twoStep ?? {}} />
-        <section aria-labelledby="assistants-heading" class="flex flex-col gap-4">
-          <h2 id="assistants-heading" class="text-lg font-semibold">
-            {t('admin.account.assistantsHeading')}
-          </h2>
-          <p>{t('admin.account.assistantsIntro')}</p>
-          <ReadonlyField id="mcp-url" label={t('admin.account.mcpUrl')} hint={t('admin.account.mcpUrlHint')} value={service.resource} />
-          <ReadonlyField
-            id="mcp-command"
-            label={t('admin.account.mcpCommand')}
-            hint={t('admin.account.mcpCommandHint')}
-            value={`claude mcp add --transport http inlay ${service.resource}`}
-          />
-          <p>{t('admin.account.connectSteps')}</p>
-          {assistants.length === 0 ? (
-            <p>{t('admin.account.noAssistants')}</p>
-          ) : (
-            <>
+        <section aria-labelledby="assistants-heading" class="card bg-base-100 shadow-sm">
+          <div class="card-body gap-4">
+            <h2 id="assistants-heading" class="card-title">
+              {t('admin.account.assistantsHeading')}
+            </h2>
+            <p>{t('admin.account.assistantsIntro')}</p>
+            <ReadonlyField id="mcp-url" label={t('admin.account.mcpUrl')} hint={t('admin.account.mcpUrlHint')} value={service.resource} />
+            <ReadonlyField
+              id="mcp-command"
+              label={t('admin.account.mcpCommand')}
+              hint={t('admin.account.mcpCommandHint')}
+              value={`claude mcp add --transport http inlay ${service.resource}`}
+            />
+            <p>{t('admin.account.connectSteps')}</p>
+            {assistants.length === 0 ? (
+              <p>{t('admin.account.noAssistants')}</p>
+            ) : (
+              <>
+                <DataTable
+                  id="assistants"
+                  caption={t('admin.account.assistantsTable')}
+                  base="/admin/account"
+                  rows={assistants}
+                  rowKey={(assistant) => assistant.clientId}
+                  rowLabel={(assistant) => assistant.name}
+                  empty={t('admin.account.noAssistants')}
+                  columns={[
+                    { key: 'name', label: t('admin.account.assistantName'), cell: (assistant) => assistant.name },
+                    {
+                      key: 'returnsTo',
+                      label: t('admin.account.assistantReturnsTo'),
+                      cell: (assistant) => [...new Set(assistant.redirectUris.map(hostOf).filter((h) => h !== undefined))].join(', '),
+                    },
+                    {
+                      key: 'connected',
+                      label: t('admin.account.assistantConnected'),
+                      cell: (assistant) => <Time iso={assistant.connectedAt} relative />,
+                    },
+                    {
+                      key: 'access',
+                      label: t('admin.account.access'),
+                      cell: (assistant) => (
+                        <AccessForm
+                          action={`/admin/account/assistants/${encodeURIComponent(assistant.clientId)}/access`}
+                          id={`access-${assistant.clientId}`}
+                          current={assistant.access}
+                          label={t('admin.account.accessLabel', { name: assistant.name })}
+                        />
+                      ),
+                    },
+                    {
+                      key: 'disconnect',
+                      label: t('admin.account.disconnect'),
+                      hideLabel: true,
+                      cell: (assistant) => (
+                        <form method="post" action={`/admin/account/assistants/${encodeURIComponent(assistant.clientId)}/disconnect`}>
+                          <button
+                            type="submit"
+                            class="btn btn-error btn-outline btn-sm"
+                            aria-label={t('admin.account.disconnectLabel', { name: assistant.name })}
+                          >
+                            {t('admin.account.disconnect')}
+                          </button>
+                        </form>
+                      ),
+                    },
+                  ]}
+                />
+                <p class="text-sm">{t('admin.account.assistantsNote')}</p>
+              </>
+            )}
+          </div>
+        </section>
+        <section aria-labelledby="keys-heading" class="card bg-base-100 shadow-sm">
+          <div class="card-body gap-4">
+            <div class="flex items-center justify-between gap-4">
+              <h2 id="keys-heading" class="card-title">
+                {t('admin.account.keysHeading')}
+              </h2>
+              <button type="button" class="btn btn-sm" data-sheet-open="create-key">
+                <Icon name="plus" />
+                {t('admin.account.createHeading')}
+              </button>
+            </div>
+            <p>{t('admin.account.keysIntro')}</p>
+            {keys.length === 0 ? (
+              <p>{t('admin.account.noKeys')}</p>
+            ) : (
               <DataTable
-                id="assistants"
-                caption={t('admin.account.assistantsTable')}
+                id="api-keys"
+                caption={t('admin.account.keysTable')}
                 base="/admin/account"
-                rows={assistants}
-                rowKey={(assistant) => assistant.clientId}
-                rowLabel={(assistant) => assistant.name}
-                empty={t('admin.account.noAssistants')}
+                rows={keys}
+                rowKey={(key) => key.id}
+                rowLabel={(key) => key.name}
+                empty={t('admin.account.noKeys')}
                 columns={[
-                  { key: 'name', label: t('admin.account.assistantName'), cell: (assistant) => assistant.name },
+                  { key: 'name', label: t('admin.account.keyName'), cell: (key) => key.name },
                   {
-                    key: 'returnsTo',
-                    label: t('admin.account.assistantReturnsTo'),
-                    cell: (assistant) => [...new Set(assistant.redirectUris.map(hostOf).filter((h) => h !== undefined))].join(', '),
+                    key: 'start',
+                    label: t('admin.account.keyStart'),
+                    cell: (key) => key.start !== null && <code>{t('admin.account.keyStartValue', { start: key.start })}</code>,
                   },
+                  { key: 'created', label: t('admin.account.keyCreated'), cell: (key) => <Time iso={key.createdAt} relative /> },
                   {
-                    key: 'connected',
-                    label: t('admin.account.assistantConnected'),
-                    cell: (assistant) => <Time iso={assistant.connectedAt} relative />,
+                    key: 'lastUsed',
+                    label: t('admin.account.keyLastUsed'),
+                    cell: (key) => (key.lastUsedAt !== null ? <Time iso={key.lastUsedAt} relative /> : t('admin.account.keyNeverUsed')),
                   },
                   {
                     key: 'access',
                     label: t('admin.account.access'),
-                    cell: (assistant) => (
-                      <AccessForm
-                        action={`/admin/account/assistants/${encodeURIComponent(assistant.clientId)}/access`}
-                        id={`access-${assistant.clientId}`}
-                        current={assistant.access}
-                        label={t('admin.account.accessLabel', { name: assistant.name })}
-                      />
-                    ),
+                    cell: (key) =>
+                      key.access === null ? (
+                        t('admin.account.keyPush')
+                      ) : (
+                        <AccessForm
+                          action={`/admin/account/keys/${encodeURIComponent(key.id)}/access`}
+                          id={`key-access-${key.id}`}
+                          current={key.access}
+                          label={t('admin.account.accessLabel', { name: key.name })}
+                        />
+                      ),
                   },
                   {
-                    key: 'disconnect',
-                    label: t('admin.account.disconnect'),
+                    key: 'revoke',
+                    label: t('admin.account.revoke'),
                     hideLabel: true,
-                    cell: (assistant) => (
-                      <form method="post" action={`/admin/account/assistants/${encodeURIComponent(assistant.clientId)}/disconnect`}>
-                        <button
-                          type="submit"
-                          class="btn btn-error btn-outline btn-sm"
-                          aria-label={t('admin.account.disconnectLabel', { name: assistant.name })}
-                        >
-                          {t('admin.account.disconnect')}
+                    cell: (key) => (
+                      <form method="post" action={`/admin/account/keys/${encodeURIComponent(key.id)}/delete`}>
+                        <button type="submit" class="btn btn-error btn-outline btn-sm" aria-label={t('admin.account.revokeLabel', { name: key.name })}>
+                          {t('admin.account.revoke')}
                         </button>
                       </form>
                     ),
                   },
                 ]}
               />
-              <p class="text-sm">{t('admin.account.assistantsNote')}</p>
-            </>
-          )}
-        </section>
-        <section aria-labelledby="keys-heading" class="flex flex-col gap-4">
-          <div class="flex items-center justify-between gap-4">
-            <h2 id="keys-heading" class="text-lg font-semibold">
-              {t('admin.account.keysHeading')}
-            </h2>
-            <button type="button" class="btn btn-sm" data-sheet-open="create-key">
-              <Icon name="plus" />
-              {t('admin.account.createHeading')}
-            </button>
+            )}
           </div>
-          <p>{t('admin.account.keysIntro')}</p>
-          {keys.length === 0 ? (
-            <p>{t('admin.account.noKeys')}</p>
-          ) : (
-            <DataTable
-              id="api-keys"
-              caption={t('admin.account.keysTable')}
-              base="/admin/account"
-              rows={keys}
-              rowKey={(key) => key.id}
-              rowLabel={(key) => key.name}
-              empty={t('admin.account.noKeys')}
-              columns={[
-                { key: 'name', label: t('admin.account.keyName'), cell: (key) => key.name },
-                {
-                  key: 'start',
-                  label: t('admin.account.keyStart'),
-                  cell: (key) => key.start !== null && <code>{t('admin.account.keyStartValue', { start: key.start })}</code>,
-                },
-                { key: 'created', label: t('admin.account.keyCreated'), cell: (key) => <Time iso={key.createdAt} relative /> },
-                {
-                  key: 'lastUsed',
-                  label: t('admin.account.keyLastUsed'),
-                  cell: (key) => (key.lastUsedAt !== null ? <Time iso={key.lastUsedAt} relative /> : t('admin.account.keyNeverUsed')),
-                },
-                {
-                  key: 'access',
-                  label: t('admin.account.access'),
-                  cell: (key) =>
-                    key.access === null ? (
-                      t('admin.account.keyPush')
-                    ) : (
-                      <AccessForm
-                        action={`/admin/account/keys/${encodeURIComponent(key.id)}/access`}
-                        id={`key-access-${key.id}`}
-                        current={key.access}
-                        label={t('admin.account.accessLabel', { name: key.name })}
-                      />
-                    ),
-                },
-                {
-                  key: 'revoke',
-                  label: t('admin.account.revoke'),
-                  hideLabel: true,
-                  cell: (key) => (
-                    <form method="post" action={`/admin/account/keys/${encodeURIComponent(key.id)}/delete`}>
-                      <button type="submit" class="btn btn-error btn-outline btn-sm" aria-label={t('admin.account.revokeLabel', { name: key.name })}>
-                        {t('admin.account.revoke')}
-                      </button>
-                    </form>
-                  ),
-                },
-              ]}
-            />
-          )}
         </section>
         <Sheet
           id="create-key"

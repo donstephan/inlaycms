@@ -53,45 +53,40 @@ export function registerRedirects(scope: FastifyInstance, ctx: AdminContext): vo
           {t('admin.redirects.code.heading')}
         </h2>
         <p class="text-sm text-base-content/70">{t('admin.redirects.code.intro')}</p>
-        <div class="overflow-x-auto">
-          <table class="table">
-            <caption class="sr-only">{t('admin.redirects.code.table')}</caption>
-            <thead>
-              <tr>
-                <th scope="col">{t('admin.redirects.from')}</th>
-                <th scope="col">{t('admin.redirects.to')}</th>
-                <th scope="col">{t('admin.redirects.type')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rules.map((r) => (
-                <tr>
-                  <td>
-                    <code>{r.from}</code>
-                  </td>
-                  <td>
-                    <code>{'path' in r.to ? r.to.path : r.to.url}</code>
-                  </td>
-                  <td>
-                    {t(r.status === 301 ? 'admin.redirects.permanent' : 'admin.redirects.temporary')}
-                    {r.overridden && (
-                      <>
-                        {' '}
-                        <Badge tone="outline">{t('admin.redirects.code.overridden')}</Badge>
-                      </>
-                    )}
-                    {r.hidden && (
-                      <>
-                        {' '}
-                        <Badge tone="outline">{t('admin.redirects.code.hidden')}</Badge>
-                      </>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          id="code-redirects-table"
+          caption={t('admin.redirects.code.table')}
+          base="/admin/redirects"
+          rows={rules}
+          rowKey={(r) => r.from}
+          rowLabel={(r) => r.from}
+          empty=""
+          columns={[
+            { key: 'from', label: t('admin.redirects.from'), cell: (r) => <code>{r.from}</code> },
+            { key: 'to', label: t('admin.redirects.to'), cell: (r) => <code>{'path' in r.to ? r.to.path : r.to.url}</code> },
+            {
+              key: 'type',
+              label: t('admin.redirects.type'),
+              cell: (r) => (
+                <>
+                  {t(r.status === 301 ? 'admin.redirects.permanent' : 'admin.redirects.temporary')}
+                  {r.overridden && (
+                    <>
+                      {' '}
+                      <Badge tone="outline">{t('admin.redirects.code.overridden')}</Badge>
+                    </>
+                  )}
+                  {r.hidden && (
+                    <>
+                      {' '}
+                      <Badge tone="outline">{t('admin.redirects.code.hidden')}</Badge>
+                    </>
+                  )}
+                </>
+              ),
+            },
+          ]}
+        />
       </section>
     )
   }
@@ -127,7 +122,7 @@ export function registerRedirects(scope: FastifyInstance, ctx: AdminContext): vo
     const picker = `/admin/pick/documents?${new URLSearchParams({ locale: core.registry.defaultLocale }).toString()}`
     const error = form.error
     const body = (
-      <div class="flex flex-col gap-8">
+      <div class="flex flex-col gap-5">
         {sheets.deleteError !== undefined && (
           <Alert kind="error" id="delete-error">
             {sheets.deleteError}

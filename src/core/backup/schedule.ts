@@ -18,15 +18,20 @@ export function publishBackupDue(backups: BackupInfo[], lastPublishAt: string | 
   return newest === undefined || lastPublishAt > newest.createdAt
 }
 
-const PRUNED: readonly BackupReason[] = ['scheduled', 'post-publish']
+const PRUNED: readonly (readonly BackupReason[])[] = [
+  ['scheduled'],
+  ['post-publish'],
+  ['pre-activation', 'pre-import'],
+]
 
 /**
- * Removes scheduled and post-publish backups beyond the newest `keep` of each; other backups are never touched.
- * Returns what was removed.
+ * Removes backups beyond the newest `keep` of each group: daily, post-publish, and the ones taken before a release
+ * went live or an import (together). Manual and pre-migration backups are never touched: the pre-migration one is
+ * kept because it is the way back from an Inlay update. Returns what was removed.
  */
 export async function pruneBackups(dir: string, keep: number): Promise<BackupInfo[]> {
   const all = await listBackups(dir)
-  const old = PRUNED.flatMap((reason) => all.filter((b) => b.reason === reason).slice(Math.max(0, keep)))
+  const old = PRUNED.flatMap((group) => all.filter((b) => group.includes(b.reason)).slice(Math.max(0, keep)))
   for (const b of old) await rm(b.path, { force: true })
   return old
 }

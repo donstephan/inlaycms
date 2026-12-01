@@ -444,12 +444,12 @@ export async function adminPage(ctx: AdminContext, opts: AdminPageOptions, body:
           <input id="admin-nav-toggle" type="checkbox" class="drawer-toggle lg:hidden" aria-label={t('admin.nav.open')} />
           <div class={workspace ? 'drawer-content flex h-screen flex-col' : 'drawer-content flex min-h-screen flex-col'}>
             <TopBar pending={pending.length} locked={lock.enabled} owner={opts.actor.role === 'owner'} />
-            <main id="main" tabindex="-1" class={workspace ? 'flex min-h-0 w-full flex-1 flex-col focus:outline-none' : 'w-full flex-1 px-4 py-4 focus:outline-none lg:px-6 lg:py-5'}>
+            <main id="main" tabindex="-1" class={workspace ? 'flex min-h-0 w-full flex-1 flex-col focus:outline-none' : 'w-full flex-1 px-4 py-4 focus:outline-none lg:px-6 lg:py-4'}>
               <div
                 class={
                   workspace
                     ? 'flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-base-300 bg-base-100 px-4 py-2.5'
-                    : 'mb-5 flex flex-wrap items-end justify-between gap-4'
+                    : 'mb-4 flex flex-wrap items-end justify-between gap-4'
                 }
               >
                 <div class="min-w-0">

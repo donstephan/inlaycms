@@ -203,7 +203,7 @@ describe('admin redirects', () => {
 describe('code redirects', () => {
   const body = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'x' }] }] }
   const rowOf = (page: ReturnType<typeof parseHtml>, from: string) =>
-    [...page.querySelectorAll('#code-redirects tbody tr')].find((tr) => tr.querySelector('td')?.textContent.trim() === from)
+    [...page.querySelectorAll('#code-redirects tbody tr')].find((tr) => tr.querySelector('th, td')?.textContent.trim() === from)
 
   it('lists code rules read-only in their own section', async () => {
     const { app } = await makeApp({ site: redirectSite, withOwner: true })

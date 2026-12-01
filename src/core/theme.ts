@@ -41,7 +41,7 @@ export const INLAY_THEME: { scheme: 'light'; colors: Record<ThemeColor, string> 
   },
 }
 
-const INLAY_SHAPE = '--radius-box:.75rem;--radius-field:.5rem;--radius-selector:.5rem;--depth:0;--noise:0'
+const INLAY_SHAPE = '--radius-box:.5rem;--radius-field:.375rem;--radius-selector:.25rem;--depth:0;--noise:0'
 
 const COLOR_KEYS: ReadonlySet<string> = new Set(Object.keys(INLAY_THEME.colors))
 const COLOR_VALUE = /^(#[0-9a-fA-F]{3,8}|(?:rgb|rgba|hsl|hsla|oklch|oklab|lab|lch)\([0-9a-zA-Z.,%\s/+-]*\))$/

@@ -64,31 +64,37 @@ export function registerSecurity(scope: FastifyInstance, ctx: AdminContext): voi
     const notice = noticeOf(request.query)
     const general = errors[''] ?? []
     const body = (
-      <div class="flex flex-col gap-6">
+      <div class="flex flex-col gap-5">
         {general.length > 0 && (
           <Alert kind="error" id="security-error">
             {general.join(' ')}
           </Alert>
         )}
-        <p id="security-status">{lock.enabled ? t('admin.security.statusOn') : t('admin.security.statusOff')}</p>
-        <form method="post" action="/admin/security/lock" class="flex flex-wrap items-center gap-4">
-          <div class="flex items-center gap-3">
-            <input id="site-lock-enabled" type="checkbox" name="enabled" class="toggle" checked={lock.enabled} />
-            <label for="site-lock-enabled">{t('admin.security.require')}</label>
+        <form method="post" action="/admin/security/lock" class="card bg-base-100 shadow-sm">
+          <div class="card-body gap-4">
+            <p id="security-status">{lock.enabled ? t('admin.security.statusOn') : t('admin.security.statusOff')}</p>
+            <div class="flex items-center gap-3">
+              <input id="site-lock-enabled" type="checkbox" name="enabled" class="toggle" checked={lock.enabled} />
+              <label for="site-lock-enabled">{t('admin.security.require')}</label>
+            </div>
+            {!lock.hasPassword && <p class="text-sm">{t('admin.security.noPassword')}</p>}
+            <div class="card-actions">
+              <button type="submit" class="btn btn-primary">
+                {t('admin.security.saveLock')}
+              </button>
+            </div>
           </div>
-          <button type="submit" class="btn btn-primary btn-sm">
-            {t('admin.security.saveLock')}
-          </button>
-          {!lock.hasPassword && <p class="text-sm">{t('admin.security.noPassword')}</p>}
         </form>
-        <form method="post" action="/admin/security/password" class="flex flex-col gap-4">
-          {lock.hasPassword && <p>{t('admin.security.passwordSet')}</p>}
-          <Field id="site-password" name="password" label={t('label.sitePassword')} hint={t('admin.security.changeHint')} errors={errors.password} />
-          <Field id="site-password-confirm" name="confirm" label={t('admin.security.confirm')} errors={errors.confirm} />
-          <div>
-            <button type="submit" class="btn btn-primary">
-              {t('admin.security.savePassword')}
-            </button>
+        <form method="post" action="/admin/security/password" class="card bg-base-100 shadow-sm">
+          <div class="card-body gap-4">
+            {lock.hasPassword && <p>{t('admin.security.passwordSet')}</p>}
+            <Field id="site-password" name="password" label={t('label.sitePassword')} hint={t('admin.security.changeHint')} errors={errors.password} />
+            <Field id="site-password-confirm" name="confirm" label={t('admin.security.confirm')} errors={errors.confirm} />
+            <div class="card-actions">
+              <button type="submit" class="btn btn-primary">
+                {t('admin.security.savePassword')}
+              </button>
+            </div>
           </div>
         </form>
         <Alert kind="info">{t('admin.security.cdnNote')}</Alert>

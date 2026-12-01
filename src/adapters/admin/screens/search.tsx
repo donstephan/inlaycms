@@ -182,15 +182,17 @@ function Results({ q, groups }: { q: string; groups: SearchGroup[] }) {
 /** The search page for a browser without JavaScript, or for pressing Enter: every hit, grouped under headings. */
 function ResultsPage({ q, groups }: { q: string; groups: SearchGroup[] }) {
   return (
-    <div class="flex flex-col gap-6">
-      <form method="get" action="/admin/search" class="flex max-w-lg gap-2">
-        <label for="global-search-page" class="sr-only">
-          {t('admin.search.label')}
-        </label>
-        <input id="global-search-page" type="search" name="q" value={q} autocomplete="off" class="input input-sm grow" />
-        <button type="submit" class="btn btn-sm">
-          {t('admin.search.submit')}
-        </button>
+    <div class="flex flex-col gap-5">
+      <form method="get" action="/admin/search" class="card bg-base-100 shadow-sm">
+        <div class="card-body max-w-xl flex-row gap-2 p-4">
+          <label for="global-search-page" class="sr-only">
+            {t('admin.search.label')}
+          </label>
+          <input id="global-search-page" type="search" name="q" value={q} autocomplete="off" class="input grow" />
+          <button type="submit" class="btn btn-primary">
+            {t('admin.search.submit')}
+          </button>
+        </div>
       </form>
       {groups.length === 0 && q !== '' && <None q={q} />}
       {groups.map((g) => (

@@ -101,7 +101,7 @@ function releaseRoutes(scope: FastifyInstance, ctx: AdminContext, db: Kysely<Dat
     const notice = noticeOf(request.query)
     const open = upload !== undefined || (request.query as Record<string, unknown>).sheet === 'upload'
     const body = (
-      <div class="flex flex-col gap-6">
+      <div class="flex flex-col gap-5">
         <p>{t('admin.releases.intro')}</p>
         <DataTable
           id="releases"
@@ -290,7 +290,7 @@ function releaseRoutes(scope: FastifyInstance, ctx: AdminContext, db: Kysely<Dat
     )
     const packAgain = packAgainWarning(row)
     const body = (
-      <div class="flex flex-col gap-8">
+      <div class="flex flex-col gap-5">
         {error !== undefined && (
           <Alert kind="error" id="release-error">
             {error}

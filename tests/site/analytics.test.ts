@@ -243,6 +243,18 @@ describe('in the site plugin', () => {
       { status: 200, requests: 2, bytes: Number(first.headers['content-length']) },
       { status: 304, requests: 1, bytes: 0 },
     ])
+    expect(pages.map((p) => [p.path, p.requests])).toEqual([['/', 2]])
+  })
+
+  it('counts a 304 for a page as a page, but not for a bot', async () => {
+    const { app, file } = await withApp()
+    const first = await app.inject({ url: '/', headers: { 'user-agent': 'Googlebot/2.1' } })
+    const etag = String(first.headers.etag)
+    for (const agent of [BROWSER, 'Googlebot/2.1']) {
+      expect((await app.inject({ url: '/', headers: { 'user-agent': agent, 'if-none-match': etag } })).statusCode).toBe(304)
+    }
+    await app.close()
+    const { pages } = await counted(file)
     expect(pages.map((p) => [p.path, p.requests])).toEqual([['/', 1]])
   })
 

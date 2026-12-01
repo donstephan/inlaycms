@@ -110,7 +110,7 @@ export async function analyticsReport(
     if (!point) continue
     const requests = Number(row.requests)
     const bytes = Number(row.bytes)
-    if (row.status < 300) point.ok += requests
+    if (row.status < 300 || row.status === 304) point.ok += requests
     else if (row.status < 400) point.redirect += requests
     else if (row.status === 404) point.notFound += requests
     else if (row.status < 500) point.refused += requests

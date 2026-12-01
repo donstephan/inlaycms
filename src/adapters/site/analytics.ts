@@ -39,11 +39,17 @@ export function pagePath(url: string): string {
 }
 
 const responseBytes = new WeakMap<FastifyRequest, number>()
+const notModifiedFor = new WeakMap<FastifyRequest, { status: number; type: string }>()
 const skipped = new WeakSet<FastifyRequest>()
 
 /** The size of a body Fastify can't measure, such as a file stream. */
 export function setResponseBytes(request: FastifyRequest, bytes: number): void {
   responseBytes.set(request, bytes)
+}
+
+/** The response a 304 for `request` stands in for, so a page the browser already has still counts as a page. */
+export function setNotModified(request: FastifyRequest, response: { status: number; type: string }): void {
+  notModifiedFor.set(request, response)
 }
 
 /** Leaves `request` out of the counts, such as one answered by a release's preview. */
@@ -129,11 +135,13 @@ export function registerAnalytics(
       const length = Number(reply.getHeader('content-length'))
       bytes = Number.isNaN(length) ? 0 : length
     }
-    const type = reply.getHeader('content-type')
+    const stoodFor = status === 304 ? notModifiedFor.get(request) : undefined
+    const type = stoodFor?.type ?? reply.getHeader('content-type')
+    const shownStatus = stoodFor?.status ?? status
     const isPage =
       request.method === 'GET' &&
-      status >= 200 &&
-      status < 300 &&
+      shownStatus >= 200 &&
+      shownStatus < 300 &&
       typeof type === 'string' &&
       type.startsWith('text/html') &&
       !isBot(request.headers['user-agent'])

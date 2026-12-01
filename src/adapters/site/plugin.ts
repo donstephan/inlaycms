@@ -28,7 +28,7 @@ import { fetchRemoteFile } from '../mcp/fetch-url.js'
 import { registerMcpRoute } from '../mcp/route.js'
 import { createInlayMcpHandler } from '../mcp/server.js'
 import { sendWebResponse, toWebRequest } from '../web.js'
-import { registerAnalytics } from './analytics.js'
+import { registerAnalytics, setNotModified } from './analytics.js'
 import { loadConsentAsset, registerConsentRoute } from './consent.js'
 import { publicAssets, type PublicAssets } from './assets.js'
 import { cacheControl, etagMatches, PageCache, response, type CachedResponse, type CdnOptions } from './cache.js'
@@ -310,7 +310,10 @@ function registerSiteRoutes(
     if (hit !== undefined) reply.header('x-inlay-cache', hit ? 'hit' : 'miss')
     reply.header('cache-control', control).header('vary', 'Cookie').header('etag', res.etag)
     if (res.csp !== undefined) reply.header('content-security-policy', res.csp)
-    if (etagMatches(request.headers['if-none-match'], res.etag)) return reply.code(304).send()
+    if (etagMatches(request.headers['if-none-match'], res.etag)) {
+      setNotModified(request, res)
+      return reply.code(304).send()
+    }
     return reply.code(res.status).type(res.type).send(res.body)
   }
 

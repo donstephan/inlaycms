@@ -21,13 +21,14 @@ describe('analytics', () => {
     expect(report.totals.bytes).toBe(200)
   })
 
-  it('groups statuses: 404 is not found, other 4xx refused, 5xx error', async () => {
+  it('groups statuses: 304 is served, 404 is not found, other 4xx refused, 5xx error', async () => {
     const { core } = await makeCore()
     const bucket = '2026-03-10T15'
     await core.recordAnalytics(
       batch({
         traffic: [
           traffic('hour', bucket, 200, 3),
+          traffic('hour', bucket, 304, 4),
           traffic('hour', bucket, 301, 1),
           traffic('hour', bucket, 404, 2),
           traffic('hour', bucket, 401, 5),
@@ -38,8 +39,8 @@ describe('analytics', () => {
       { retention, now },
     )
     const report = await core.analyticsReport({ days: 1, granularity: 'hour', now })
-    expect(report.series[report.series.length - 1]).toMatchObject({ ok: 3, redirect: 1, notFound: 2, refused: 6, error: 1 })
-    expect(report.totals).toMatchObject({ requests: 13, serverErrors: 1, notFound: 2 })
+    expect(report.series[report.series.length - 1]).toMatchObject({ ok: 7, redirect: 1, notFound: 2, refused: 6, error: 1 })
+    expect(report.totals).toMatchObject({ requests: 17, serverErrors: 1, notFound: 2 })
   })
 
   it('zero-fills the range: 24 hourly points and 7 daily points, oldest first', async () => {

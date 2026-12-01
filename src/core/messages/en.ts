@@ -1790,6 +1790,13 @@ export const en = {
   'mcp.param.url': 'The public web address of the file, starting with http:// or https://.',
   'mcp.param.filename': 'The file name to keep it under. Defaults to the name the web address gives.',
   'mcp.param.uploadAlt': "The image's default alt text: a short description for people who can't see it.",
+  'mcp.tool.get_analytics.title': 'Get site traffic',
+  'mcp.tool.get_analytics.description':
+    'Counts of requests to the public site over the last days, the same numbers as the admin\'s Analytics screen. Inlay keeps only counts per hour and per day, nothing about visitors, and leaves out its own addresses, such as the admin. Requests a CDN or proxy cache answered itself are not counted. Returns totals (requests, bytes sent, serverErrors, notFound), a series oldest first with one point per hour or day (bucket is the UTC hour "YYYY-MM-DDTHH" or day "YYYY-MM-DD"; ok, redirect, notFound, refused and error count requests by how they were answered), the 20 pages people opened most, leaving out bots, and since, the first day anything was counted (null if nothing yet). Each top page has its path, its url and document: the page or entry at that address now ({ id, groupId, type, locale, title }, for get_document), or null when it is no longer one or is a route of the site\'s code. Addresses that were not found are counted but not kept.',
+  'mcp.param.analyticsDays': 'How many days back to count, from 1 to {max}, ending now. Defaults to 7.',
+  'mcp.param.analyticsGranularity':
+    '"hour" or "day": one point per hour or per day in the series. Defaults to hours for 7 days or less, days otherwise.',
+  'mcp.analyticsHourly': 'Counts by hour are only given for up to {max} {max|day|days}. Ask for fewer days, or for "day".',
   'mcp.uploadNote':
     'Give the user the uploadUrl. On that page they choose a file from their computer and upload it. The link works until expiresAt. Once they say the file is uploaded, find it with list_media.',
   'log.adminContrast':

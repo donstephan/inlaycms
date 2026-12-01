@@ -16,6 +16,7 @@ export const TOOL_ACCESS: Readonly<Record<string, AccessLevel>> = {
   list_redirects: 'read',
   list_pending_changes: 'read',
   get_preview_link: 'read',
+  get_analytics: 'read',
   update_document: 'drafts',
   create_entry: 'drafts',
   create_translation: 'drafts',

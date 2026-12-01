@@ -43,23 +43,24 @@ describe('tool access levels', () => {
   it('classifies every tool', async () => {
     const tools = await toolNames(await connect('full'))
     expect(tools).toEqual(Object.keys(TOOL_ACCESS).sort())
-    expect(tools).toHaveLength(25)
+    expect(tools).toHaveLength(26)
   })
 
-  it('shows a read-only caller the 12 read tools', async () => {
+  it('shows a read-only caller the 13 read tools', async () => {
     const tools = await toolNames(await connect('read'))
     expect(tools).toEqual(
       [
         'describe_site', 'describe_type', 'get_document', 'search_entries', 'find_text', 'list_gaps',
         'list_revisions', 'diff_revisions', 'list_media', 'list_redirects', 'list_pending_changes', 'get_preview_link',
+        'get_analytics',
       ].sort(),
     )
     expect(tools).toEqual(names(['read']))
   })
 
-  it('shows a drafts caller the 18 read and draft tools', async () => {
+  it('shows a drafts caller the 19 read and draft tools', async () => {
     const tools = await toolNames(await connect('drafts'))
-    expect(tools).toHaveLength(18)
+    expect(tools).toHaveLength(19)
     expect(tools).toEqual(names(['read', 'drafts']))
     for (const hidden of ['publish', 'unpublish', 'delete_entry', 'delete_media', 'set_media_alt', 'create_redirect', 'delete_redirect']) {
       expect(tools).not.toContain(hidden)

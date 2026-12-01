@@ -4,14 +4,18 @@ All notable changes to Inlay are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-01
+
 ### Added
 
 - A host answers `GET /_inlay/health` with 200 `{"status":"ok"}` while it is serving and 503 `{"status":"unavailable"}` when the site is down or its database can't be read. It needs no password and is kept out of the request log, so a load balancer or uptime monitor can use it. The Inlay image has a Docker health check on it, so `docker ps` shows whether the host is healthy. If you use the `inlaycms` wrapper script, install it again from the new image: an older copy leaves the check on for `dev`, which then shows as unhealthy on a port other than 3000.
-- An Analytics screen in the admin, for everyone with a login: requests to the public site, data sent, server errors and pages not found, as totals and a chart by hour or by day, plus the top pages people opened. Only counts per hour and per day are kept, with no cookies and nothing about visitors. Inlay's own addresses, such as the admin, are not counted, and bots count in the totals but not in the top pages. Hourly counts are kept for 7 days and daily counts for 90; `INLAY_ANALYTICS_HOURLY_DAYS` and `INLAY_ANALYTICS_DAILY_DAYS` change that. A CDN or proxy cache that answers a request itself keeps it from being counted, so these are the requests your host served.
+- An Analytics screen in the admin, for everyone with a login: requests to the public site, data sent, server errors and pages not found, as totals and a chart by hour or by day, plus the top pages people opened. Only counts per hour and per day are kept, with no cookies and nothing about visitors. Inlay's own addresses, such as the admin, are not counted, and bots count in the totals but not in the top pages. Hourly counts are kept for 7 days and daily counts for 90; `INLAY_ANALYTICS_HOURLY_DAYS` and `INLAY_ANALYTICS_DAILY_DAYS` change that. A CDN or proxy cache that answers a request itself keeps it from being counted, so these are the requests your host served. The dashboard has a tile with today's requests and the last 7 days as a small chart, and lists server errors from the last 24 hours under Needs attention.
+- An assistant connected through MCP can read the same numbers with the new `get_analytics` tool, at every access level: totals, requests by hour or by day, and the top pages, each with the page or entry at that address now. It takes how many days back to count, up to `INLAY_ANALYTICS_DAILY_DAYS`, and gives counts by hour for up to 7 days.
 
 ### Changed
 
 - Automatic backup pruning now also covers the backups taken before a release goes live or before an import: the newest `INLAY_BACKUP_KEEP` (default 14) of them are kept together. Backups made by hand or before Inlay updates the database are still never deleted. Pruning now runs on every hourly check. The first check after you upgrade deletes all but the newest 14 of those backups, so copy any you want to keep off the server before upgrading.
+- The admin's forms sit on white cards with the button that saves them in the main color, and plain buttons have a border, so fields and buttons no longer blend into the grey page. Redirects from the site's code are listed in the same kind of table as the others, and the admin's spacing is a little tighter.
 
 ## [0.8.0] - 2026-11-30
 
@@ -163,7 +167,8 @@ All notable changes to Inlay are recorded here. The format follows [Keep a Chang
 
 First release.
 
-[Unreleased]: https://github.com/donstephan/inlaycms/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/donstephan/inlaycms/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/donstephan/inlaycms/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/donstephan/inlaycms/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/donstephan/inlaycms/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/donstephan/inlaycms/compare/v0.5.0...v0.6.0

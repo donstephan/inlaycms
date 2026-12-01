@@ -3,11 +3,12 @@ import { isAccessLevel, type AccessLevel } from '../../core/auth/access.js'
 import type { Core } from '../../core/core.js'
 import { InlayError } from '../../core/errors.js'
 import { t } from '../../core/messages/index.js'
-import type { Actor, Ctx } from '../../core/types.js'
+import type { Actor, AnalyticsRetention, Ctx } from '../../core/types.js'
 import { inlayVersion } from '../../core/version.js'
 import { limitTools, type ToolRegistrar } from './access.js'
 import { createNonceStore, requestStateCodec, type NonceStore } from './request-state.js'
 import type { ErrorLog } from './results.js'
+import * as analytics from './tools/analytics.js'
 import * as history from './tools/history.js'
 import * as media from './tools/media.js'
 import * as publish from './tools/publish.js'
@@ -33,6 +34,8 @@ export interface McpDeps {
   confirmations: NonceStore
   /** The stored release this site runs; `null` or absent when it isn't one (such as under `inlaycms dev`). */
   release?: { id: string; name: string } | null
+  /** How long analytics counts are kept, which bounds the range `get_analytics` takes; the defaults when absent. */
+  analytics?: AnalyticsRetention
 }
 
 /** What `createInlayMcpHandler` needs; it makes its own nonce store when none is given. */
@@ -41,7 +44,15 @@ export type McpHandlerOptions = Omit<McpDeps, 'confirmations'> & Partial<Pick<Mc
 /** What each tool module exports: registers its tools on `server`, acting as `ctx.actor`. */
 export type RegisterTools = (server: ToolRegistrar, deps: McpDeps, ctx: Ctx) => void
 
-const TOOLS: RegisterTools[] = [read.register, write.register, history.register, publish.register, media.register, redirects.register]
+const TOOLS: RegisterTools[] = [
+  read.register,
+  write.register,
+  history.register,
+  publish.register,
+  media.register,
+  redirects.register,
+  analytics.register,
+]
 
 function instructions(deps: McpDeps, access: AccessLevel): string {
   const { guide } = deps.core.registry.site

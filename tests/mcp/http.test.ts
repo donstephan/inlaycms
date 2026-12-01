@@ -1,6 +1,6 @@
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import type { FastifyInstance } from 'fastify'
-import { makeApp } from '../helpers/app.js'
+import { makeApp, type MakeAppOptions } from '../helpers/app.js'
 import { MODERN } from '../helpers/mcp.js'
 
 const open: Array<{ close(): Promise<unknown> }> = []
@@ -9,8 +9,8 @@ afterEach(async () => {
   for (const item of open.splice(0).reverse()) await item.close()
 })
 
-async function app() {
-  const made = await makeApp({ withOwner: true })
+async function app(opts: Pick<MakeAppOptions, 'analytics'> = {}) {
+  const made = await makeApp({ withOwner: true, ...opts })
   open.push(made.app)
   return made
 }
@@ -69,6 +69,19 @@ describe('/mcp over HTTP', () => {
       })
     expect((await post(pushKey)).statusCode).toBe(401)
     expect((await post(ownerKey)).statusCode).not.toBe(401)
+  })
+
+  it("gives get_analytics the host's analytics retention", async () => {
+    const { app: a, editorKey } = await app({ analytics: { hourlyDays: 2, dailyDays: 10 } })
+    const client = await connect(a, editorKey, 'modern')
+    const call = async (args: object) => {
+      const result = await client.callTool({ name: 'get_analytics', arguments: args as Record<string, unknown> })
+      const block = result.content[0]
+      return { isError: result.isError === true, text: block?.type === 'text' ? block.text : '' }
+    }
+    expect((await call({ days: 10 })).isError).toBe(false)
+    expect((await call({ days: 11 })).isError).toBe(true)
+    expect((await call({ days: 3, granularity: 'hour' })).text).toContain('up to 2 days')
   })
 
   it('answers a legacy GET with 405', async () => {

@@ -656,6 +656,7 @@ const plugin: FastifyPluginAsync<InlayOptions> = async (app, opts) => {
     uploads: { maxBytes: uploads.maxBytes },
     log: (err) => app.log.error({ err }, t('log.mcpFailed')),
     release: opts.release ?? null,
+    analytics: retention,
   })
   app.addHook('onClose', async () => mcp.close())
   registerMcpRoute(app, {

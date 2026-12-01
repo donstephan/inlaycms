@@ -26,6 +26,8 @@ The host keeps hourly counts for 7 days and daily counts for 90 days, and delete
 
 These are requests served by this host. If a CDN or proxy cache in front of it answers a request from its cache, Inlay never sees that request, so the numbers can be well below the site's real traffic.
 
+A connected assistant can read the same numbers with the `get_analytics` tool, at any [access level](/docs/guides/assistant#what-an-assistant-may-do).
+
 ## Releases
 
 Owners find every release on the host under **Releases**: its name, state (live, ready to activate, previously live or deleted), who pushed it and when, and when it was made live. A release's page shows what it would change against the live release (as `inlaycms push` reports it), the secrets it needs, the key it was signed with and its migration functions; the live release's page also lists the content it hides (types, languages, slots and fields the site no longer has, with how many documents hold them). From there an owner can:

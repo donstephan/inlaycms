@@ -4,7 +4,7 @@ import { createNonceStore } from '../../src/adapters/mcp/request-state.js'
 import { createInlayMcpHandler, type FetchFile, type McpDeps } from '../../src/adapters/mcp/server.js'
 import type { AccessLevel } from '../../src/core/auth/access.js'
 import type { Core } from '../../src/core/core.js'
-import type { Actor } from '../../src/core/types.js'
+import type { Actor, AnalyticsRetention } from '../../src/core/types.js'
 
 export const MCP_BASE_URL = 'https://example.com'
 export const MCP_SECRET = 's'.repeat(32)
@@ -29,6 +29,8 @@ export interface McpClientOptions {
   uploads?: { maxBytes: number }
   /** The release the site runs, as `describe_site` reports it. */
   release?: { id: string; name: string } | null
+  /** How long analytics counts are kept, which bounds `get_analytics`; the defaults when absent. */
+  analytics?: AnalyticsRetention
 }
 
 /** A tool result: `json` is the parsed JSON text block (or of the JSON after the error text), `undefined` if none. */
@@ -86,6 +88,7 @@ export async function mcpClient(opts: McpClientOptions): Promise<McpTestClient> 
     log: (err) => errors.push(err),
     confirmations: createNonceStore(),
     ...(opts.release !== undefined && { release: opts.release }),
+    ...(opts.analytics !== undefined && { analytics: opts.analytics }),
   }
   const handler = createInlayMcpHandler(deps)
   const authInfo: AuthInfo = { token: 'test-token', clientId: 'test-client', scopes: [], extra: { actor: opts.actor, access: opts.access ?? 'full', ...(opts.via !== undefined && { via: opts.via }) } }

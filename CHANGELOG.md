@@ -4,8 +4,11 @@ All notable changes to Inlay are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-01
+
 ### Fixed
 
+- Analytics counts a page the browser already had, answered with "not modified" (304), as a page view, so a page people come back to no longer drops out of the top pages. These answers are shown as Served in the chart, not as Redirected.
 - Saving the analytics counts, once a minute, no longer goes back over every past hour and day, which held up the site for a moment each time: about 20 ms with the default retention and close to half a second with the longest. Each hour and day is now trimmed to its top pages once, when it ends.
 - A media variant answered from the browser's cache (304) no longer reads the file's size first.
 
@@ -172,7 +175,8 @@ All notable changes to Inlay are recorded here. The format follows [Keep a Chang
 
 First release.
 
-[Unreleased]: https://github.com/donstephan/inlaycms/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/donstephan/inlaycms/compare/v0.9.1...HEAD
+[0.9.1]: https://github.com/donstephan/inlaycms/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/donstephan/inlaycms/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/donstephan/inlaycms/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/donstephan/inlaycms/compare/v0.6.0...v0.7.0

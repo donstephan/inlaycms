@@ -9,17 +9,20 @@ const TRIM = { closed: { hour: 100, day: 200 }, open: { hour: 1000, day: 2000 } 
 
 /**
  * Adds a batch to its buckets (so two flushes into one bucket add up), drops expired buckets, trims closed ones to
- * their top paths, and trims the current ones when they outgrow `TRIM.open`.
+ * their top paths, and trims the current ones when they outgrow `TRIM.open`. With `lastSaved` (the previous
+ * successful save) only the buckets that closed since then are trimmed, as older ones were trimmed back then and a
+ * batch holds nothing older; without it every closed bucket is.
  */
 export async function recordAnalytics(
   deps: CoreDeps,
   batch: AnalyticsBatch,
-  opts: { retention: AnalyticsRetention; now: Date },
+  opts: { retention: AnalyticsRetention; now: Date; lastSaved?: Date },
 ): Promise<void> {
-  const { retention, now } = opts
+  const { retention, now, lastSaved } = opts
   const hourCut = hourKey(new Date(now.getTime() - (retention.hourlyDays * 24 - 1) * HOUR))
   const dayCut = dayKey(new Date(now.getTime() - (retention.dailyDays - 1) * DAY))
   const current = { hour: hourKey(now), day: dayKey(now) }
+  const closedSince = lastSaved && { hour: hourKey(lastSaved), day: dayKey(lastSaved) }
   await deps.db.transaction().execute(async (trx) => {
     for (const row of batch.traffic) {
       await trx
@@ -58,7 +61,11 @@ export async function recordAnalytics(
         [false, TRIM.closed[period]],
         [true, TRIM.open[period]],
       ] as const) {
-        const which = open ? sql`bucket = ${current[period]}` : sql`bucket < ${current[period]}`
+        const which = open
+          ? sql`bucket = ${current[period]}`
+          : closedSince
+            ? sql`bucket >= ${closedSince[period]} AND bucket < ${current[period]}`
+            : sql`bucket < ${current[period]}`
         await sql`
           DELETE FROM analytics_pages WHERE rowid IN (
             SELECT rowid FROM (

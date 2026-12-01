@@ -106,6 +106,36 @@ describe('registerAnalytics flush failure', () => {
     expect(saved.flatMap((b) => b.pages).filter((p) => p.period === 'day')).toMatchObject([{ path: '/', requests: 1 }])
   })
 
+  it('passes the time of the last successful save, and none on the first', async () => {
+    const seen: (Date | undefined)[] = []
+    let fail = false
+    const core = {
+      recordAnalytics: async (_batch: AnalyticsBatch, opts: { lastSaved?: Date }) => {
+        seen.push(opts.lastSaved)
+        if (fail) throw new Error('disk full')
+      },
+    } as unknown as Core
+    let at = new Date('2026-03-10T15:00:00Z')
+    const app = Fastify()
+    const analytics = registerAnalytics(app, { core, now: () => at, retention: DEFAULT_RETENTION, onError: () => {}, onDropped: () => {} })
+    await app.ready()
+    at = new Date('2026-03-10T15:01:00Z')
+    fail = true
+    await analytics.stop()
+    at = new Date('2026-03-10T15:02:00Z')
+    fail = false
+    await analytics.stop()
+    at = new Date('2026-03-10T15:03:00Z')
+    await analytics.stop()
+    await app.close()
+    expect(seen).toEqual([
+      undefined,
+      new Date('2026-03-10T15:00:00Z'),
+      new Date('2026-03-10T15:00:00Z'),
+      new Date('2026-03-10T15:02:00Z'),
+    ])
+  })
+
   it('drops the unsaved counts after an hour of failed saves', async () => {
     const saved: AnalyticsBatch[] = []
     let failing = true

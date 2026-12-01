@@ -117,6 +117,29 @@ describe('analytics', () => {
     expect(closedDay[199]?.path).toBe('/p199')
   })
 
+  it('with lastSaved, trims only the buckets that closed since then', async () => {
+    const { core, db } = await makeCore()
+    const many = (period: AnalyticsPeriod, bucket: string, n: number) =>
+      Array.from({ length: n }, (_, i) => page(period, bucket, `/p${String(i).padStart(3, '0')}`, n - i))
+    const lastSaved = new Date('2026-03-10T23:59:00Z')
+    await core.recordAnalytics(batch({ pages: [...many('hour', '2026-03-10T23', 150), ...many('day', '2026-03-10', 250)] }), {
+      retention,
+      now: lastSaved,
+    })
+    // Rows past the limit in buckets that closed before the last save stand for buckets trimmed back then.
+    await db
+      .insertInto('analytics_pages')
+      .values([...many('hour', '2026-03-10T20', 150), ...many('day', '2026-03-08', 250)])
+      .execute()
+    await core.recordAnalytics(batch({}), { retention, now: new Date('2026-03-11T00:00:30Z'), lastSaved })
+    const count = async (period: AnalyticsPeriod, bucket: string) =>
+      (await db.selectFrom('analytics_pages').select('path').where('period', '=', period).where('bucket', '=', bucket).execute()).length
+    expect(await count('hour', '2026-03-10T23')).toBe(100)
+    expect(await count('day', '2026-03-10')).toBe(200)
+    expect(await count('hour', '2026-03-10T20')).toBe(150)
+    expect(await count('day', '2026-03-08')).toBe(250)
+  })
+
   it('trims the current buckets only once they pass 1000 paths per hour and 2000 per day', async () => {
     const { core, db } = await makeCore()
     const many = (period: AnalyticsPeriod, bucket: string, n: number) =>

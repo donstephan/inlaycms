@@ -108,8 +108,8 @@ export interface Core {
   /** Per collection: visible entries in the default language, and how many changed at or after `changedSince`. */
   countEntries(opts?: { changedSince?: string }): Promise<Record<string, { total: number; changed: number }>>
   mediaStats(): Promise<{ count: number; totalBytes: number; imagesWithoutAlt: number }>
-  /** Adds a batch of request counts to their buckets, drops buckets past the retention and trims closed ones. */
-  recordAnalytics(batch: AnalyticsBatch, opts: { retention: AnalyticsRetention; now: Date }): Promise<void>
+  /** Adds a batch of request counts to their buckets, drops buckets past the retention and trims closed ones (only those closed since `lastSaved`, when given). */
+  recordAnalytics(batch: AnalyticsBatch, opts: { retention: AnalyticsRetention; now: Date; lastSaved?: Date }): Promise<void>
   /** Traffic over the last `days` days, read by hour or by day, with the top pages. */
   analyticsReport(query: { days: number; granularity: AnalyticsPeriod; now: Date }): Promise<AnalyticsReport>
   /** Documents that link to deleted content. */

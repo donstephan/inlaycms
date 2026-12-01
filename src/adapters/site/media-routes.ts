@@ -25,13 +25,16 @@ function notFound(reply: FastifyReply): FastifyReply {
   return reply.code(404).type('text/plain; charset=utf-8').send(t('error.mediaNotFound'))
 }
 
-/** Sends the file at `path` with headers for a content-addressed, never-changing resource. */
-function sendFile(
+/**
+ * Sends the file at `path` with headers for a content-addressed, never-changing resource. Without `size` the file is
+ * measured, only when its body is sent.
+ */
+async function sendFile(
   request: FastifyRequest,
   reply: FastifyReply,
   id: string,
-  file: { path: string; mime: string; size: number; disposition?: string },
-): FastifyReply {
+  file: { path: string; mime: string; size?: number; disposition?: string },
+): Promise<FastifyReply> {
   const etag = `"${id}"`
   reply
     .header('cache-control', 'public, max-age=31536000, immutable')
@@ -39,7 +42,7 @@ function sendFile(
     .header('x-content-type-options', 'nosniff')
   if (request.headers['if-none-match'] === etag) return reply.code(304).send()
   if (file.disposition) reply.header('content-disposition', file.disposition)
-  setResponseBytes(request, file.size)
+  setResponseBytes(request, file.size ?? (await stat(file.path)).size)
   return reply.type(file.mime).send(createReadStream(file.path))
 }
 
@@ -68,7 +71,7 @@ export function registerMediaRoutes(app: FastifyInstance, core: Core): void {
       const m = VARIANT.exec(variant)
       if (!m) return notFound(reply)
       const file = await core.mediaVariant(id, { width: Number(m[1]), format: m[2] as VariantFormat })
-      return sendFile(request, reply, id, { ...file, size: (await stat(file.path)).size })
+      return sendFile(request, reply, id, file)
     }),
   )
 }

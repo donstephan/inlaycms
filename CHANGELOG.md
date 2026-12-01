@@ -4,6 +4,11 @@ All notable changes to Inlay are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Fixed
+
+- Saving the analytics counts, once a minute, no longer goes back over every past hour and day, which held up the site for a moment each time: about 20 ms with the default retention and close to half a second with the longest. Each hour and day is now trimmed to its top pages once, when it ends.
+- A media variant answered from the browser's cache (304) no longer reads the file's size first.
+
 ## [0.9.0] - 2026-12-01
 
 ### Added

@@ -141,10 +141,13 @@ export function registerAnalytics(
   })
 
   let failures = 0
+  let lastSaved: Date | undefined
   const flush = async () => {
     const batch = counter.take()
+    const at = now()
     try {
-      await core.recordAnalytics(batch, { retention, now: now() })
+      await core.recordAnalytics(batch, { retention, now: at, ...(lastSaved && { lastSaved }) })
+      lastSaved = at
       failures = 0
     } catch (e) {
       failures += 1
